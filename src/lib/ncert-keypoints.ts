@@ -148,6 +148,29 @@ function overlap(a: Set<string>, b: Set<string>): number {
   return hits / Math.sqrt(a.size * b.size);
 }
 
+function stemToken(word: string): string {
+  if (word.length > 5 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
+  if (word.length > 4 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
+  return word;
+}
+
+function comparableTokens(text: string): Set<string> {
+  return new Set([...tokens(text)].map(stemToken));
+}
+
+function labelSimilarity(a: string, b: string): number {
+  const left = comparableTokens(a);
+  const right = comparableTokens(b);
+  if (!left.size || !right.size) return 0;
+  let hits = 0;
+  for (const word of left) if (right.has(word)) hits++;
+  return (2 * hits) / (left.size + right.size);
+}
+
+function pageText(p: KeyPointPara): string {
+  return [p.heading ?? "", p.text, ...p.figures.map((figure) => figure.caption)].join(" ");
+}
+
 function normName(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
@@ -608,16 +631,13 @@ function assignQuestions(
   pyqsByBlock: Map<number, KeyPointQuestion[]>,
   qb: { rows: QbRow[]; topics: { id: number; name: string }[] },
 ) {
-  const paraTokens = new Map<number, Set<string>>();
   const topicTokens = new Map<string, Set<string>>();
 
   for (const t of topics) {
-    const bag = new Set<string>(tokens(t.title));
+    const bag = new Set<string>(comparableTokens(t.title));
     for (const p of t.paras) {
       if (p.kind !== "paragraph") continue;
-      const tk = tokens(p.text);
-      paraTokens.set(p.blockId, tk);
-      for (const w of tk) bag.add(w);
+      for (const w of comparableTokens(pageText(p))) bag.add(w);
     }
     topicTokens.set(t.key, bag);
     // 1. linked PYQs (including blocks merged into this page)
@@ -649,22 +669,18 @@ function assignQuestions(
       continue;
     }
 
-    const tk = tokens(qt.name);
-    let best: KeyPointTopic | null = null;
-    let bestScore = 0;
-    for (const t of topics) {
-      if (t.key === "intro") continue; // Keep intro out of coarse topic-level binding
-      const titleScore = overlap(tk, tokens(t.title));
-      const sectionScore = overlap(tk, topicTokens.get(t.key)!) * 0.6;
-      const s = Math.max(titleScore, sectionScore);
-      if (s > bestScore) {
-        bestScore = s;
-        best = t;
-      }
-    }
-    // Loose one-word matches are common across an NCERT chapter and caused
-    // whole QB topics to be attached to the wrong book section.
-    if (best && bestScore >= 0.22) topicOfQbTopic.set(qt.id, best);
+    const ranked = topics
+      .filter((t) => t.key !== "intro")
+      .map((t) => ({ topic: t, score: labelSimilarity(qt.name, t.title) }))
+      .sort((a, b) => b.score - a.score);
+    const best = ranked[0];
+    const next = ranked[1];
+    // Bind a bank topic only when its label clearly names one NCERT section.
+    // Corpus overlap is intentionally not used here: broad words like "protein"
+    // otherwise bind a whole bank topic to the wrong section.
+    const exactLabel = best && normName(qt.name) === normName(best.topic.title);
+    const clearLabel = best && best.score >= 0.72 && (!next || best.score - next.score >= 0.12);
+    if (best && (exactLabel || clearLabel)) topicOfQbTopic.set(qt.id, best.topic);
   }
 
   const seen = new Set<string>();
@@ -673,65 +689,48 @@ function assignQuestions(
   for (const row of qb.rows) {
     const q = qbToQuestion(row);
     if (seen.has(q.key)) continue;
-    const qTokens = tokens(q.question + " " + q.options.map((o) => o.text).join(" "));
+    const qTokens = comparableTokens(q.question + " " + q.options.map((o) => o.text).join(" "));
 
     let topic = row.topic_id != null ? topicOfQbTopic.get(row.topic_id) : undefined;
     if (!topic || topic.key === "intro") {
-      let bestScore = 0;
-      let bestTopic: KeyPointTopic | undefined;
-      for (const t of topics) {
-        let s = overlap(qTokens, topicTokens.get(t.key)!);
-        // Heavily downweight 'intro' for non-explicit questions so specific concepts
-        // are never dumped into introduction
-        if (t.key === "intro" || t.title.toLowerCase().includes("intro")) {
-          s = s * 0.25;
-        }
-        if (s > bestScore) {
-          bestScore = s;
-          bestTopic = t;
-        }
-      }
-      // Never place an unrelated question just to make every bank row visible.
-      if (bestTopic && bestScore >= 0.10) {
-        topic = bestTopic;
-      } else if (topic && topic.key === "intro") {
-        const introOverlap = overlap(qTokens, topicTokens.get("intro") ?? new Set());
-        if (introOverlap < 0.08) continue;
-      } else {
-        continue;
-      }
+      const ranked = topics
+        .map((candidate) => {
+          let score = overlap(qTokens, topicTokens.get(candidate.key)!);
+          if (candidate.key === "intro" || candidate.title.toLowerCase().includes("intro")) {
+            score *= 0.25;
+          }
+          return { topic: candidate, score };
+        })
+        .sort((a, b) => b.score - a.score);
+      const best = ranked[0];
+      const next = ranked[1];
+      // A broad or ambiguous question stays out of a nugget rather than being
+      // assigned to an unrelated topic merely to increase the displayed count.
+      if (!best || best.score < 0.12 || (next && best.score - next.score < 0.025)) continue;
+      topic = best.topic;
     }
 
     const paras = topic.paras.filter((p) => p.kind === "paragraph");
     if (paras.length === 0) continue;
-    let target = paras[0];
-    let bestScore = 0;
-    for (const p of paras) {
-      const s = overlap(qTokens, paraTokens.get(p.blockId) ?? new Set());
-      if (s > bestScore) {
-        bestScore = s;
-        target = p;
-      }
-    }
-    // Prevent premature questions: if a question synthesizes multiple paragraphs
-    // or has low single-paragraph overlap, attach it to the LAST paragraph of the
-    // topic/page block so the student has read all preceding paragraphs first.
-    // Never dump multi-paragraph or general questions onto paras[0].
-    if (!target || bestScore < 0.12) {
-      target = paras[paras.length - 1];
-    }
-    target.questions.push(q);
+    const rankedPages = paras
+      .map((p) => {
+        const headingScore = overlap(qTokens, comparableTokens(p.heading ?? "")) * 0.8;
+        const contentScore = overlap(qTokens, comparableTokens(pageText(p)));
+        return { para: p, score: Math.max(headingScore, contentScore) };
+      })
+      .sort((a, b) => b.score - a.score);
+    const bestPage = rankedPages[0];
+    const nextPage = rankedPages[1];
+    // Headings, body text and figure captions are considered together. If the
+    // best page is still weak or tied with another page, keep the question
+    // unassigned rather than attaching it to the section's final paragraph.
+    if (
+      !bestPage ||
+      bestPage.score < 0.14 ||
+      (nextPage && bestPage.score - nextPage.score < 0.025)
+    ) continue;
+    bestPage.para.questions.push(q);
     seen.add(q.key);
-  }
-
-  // Cap introduction questions to avoid overwhelming students on preambles
-  const introTopic = topics.find((t) => t.key === "intro");
-  if (introTopic) {
-    for (const p of introTopic.paras) {
-      if (p.questions.length > 8) {
-        p.questions = p.questions.slice(0, 8);
-      }
-    }
   }
 
   // Flatten into the linear step list the player walks through.
