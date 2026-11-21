@@ -602,21 +602,60 @@ if ($action === 'delete_banner') {
 
 if ($action === 'grant_premium') {
     $email = trim((string)($input['email'] ?? ''));
-    $tier = $input['tier'] ?? 'prime';
+    $tier = strtolower(trim((string)($input['tier'] ?? 'prime')));
     $days = (int)($input['duration_days'] ?? 365);
+    if ($days <= 0) $days = 365;
     if (!$email) nb_fail("User email required", 400);
 
     try {
         $uStmt = $pdo->prepare("SELECT id FROM auth_users WHERE LOWER(email) = LOWER(?) LIMIT 1");
         $uStmt->execute([$email]);
         $targetId = $uStmt->fetchColumn();
+        if (!$targetId) {
+            $pStmt = $pdo->prepare("SELECT id FROM profiles WHERE LOWER(email) = LOWER(?) LIMIT 1");
+            $pStmt->execute([$email]);
+            $targetId = $pStmt->fetchColumn();
+        }
         if (!$targetId) nb_fail("User with email {$email} not found", 404);
 
+        // Map tier to appropriate batch & plan
+        $batchId = null;
+        if ($tier === 'elite') {
+            $batchStmt = $pdo->query("SELECT id FROM batches WHERE title LIKE 'Elite%' LIMIT 1");
+            $batchId = $batchStmt ? $batchStmt->fetchColumn() : null;
+            $planName = 'elite_yearly';
+        } elseif ($tier === 'essential') {
+            $batchStmt = $pdo->query("SELECT id FROM batches WHERE title LIKE 'Essential%' LIMIT 1");
+            $batchId = $batchStmt ? $batchStmt->fetchColumn() : null;
+            $planName = 'essential_yearly';
+        } else {
+            $batchStmt = $pdo->query("SELECT id FROM batches WHERE title LIKE 'Prime%' LIMIT 1");
+            $batchId = $batchStmt ? $batchStmt->fetchColumn() : null;
+            $planName = 'prime_yearly';
+            $tier = 'prime';
+        }
+
+        $now = date('Y-m-d H:i:s');
         $expiresAt = date('Y-m-d H:i:s', strtotime("+{$days} days"));
-        $stmt = $pdo->prepare("INSERT INTO subscriptions (id, user_id, tier, status, started_at, expires_at)
-            VALUES (UUID(), ?, ?, 'active', NOW(), ?)
-            ON DUPLICATE KEY UPDATE tier = VALUES(tier), status = 'active', expires_at = VALUES(expires_at)");
-        $stmt->execute([$targetId, $tier, $expiresAt]);
+
+        // Check if an existing subscription row exists for this user
+        $checkStmt = $pdo->prepare("SELECT id FROM subscriptions WHERE user_id = ? ORDER BY expires_at DESC LIMIT 1");
+        $checkStmt->execute([$targetId]);
+        $existingSubId = $checkStmt->fetchColumn();
+
+        if ($existingSubId) {
+            $upd = $pdo->prepare("UPDATE subscriptions SET plan = ?, status = 'active', started_at = ?, expires_at = ?, source = 'admin_grant', source_batch_id = ?, granted_by = ? WHERE id = ?");
+            $upd->execute([$planName, $now, $expiresAt, $batchId, $user['id'], $existingSubId]);
+        } else {
+            $ins = $pdo->prepare("INSERT INTO subscriptions (id, user_id, plan, status, started_at, expires_at, created_at, source, source_batch_id, granted_by) VALUES (UUID(), ?, ?, 'active', ?, ?, ?, 'admin_grant', ?, ?)");
+            $ins->execute([$targetId, $planName, $now, $expiresAt, $now, $batchId, $user['id']]);
+        }
+
+        // Clear trial expiry from profile so trial banner is permanently hidden
+        try {
+            $pdo->prepare("UPDATE profiles SET trial_expires_at = NULL WHERE id = ?")->execute([$targetId]);
+        } catch (Throwable $ignore) {}
+
         nb_json(['success' => true, 'message' => "Granted {$tier} access to {$email} for {$days} days"]);
     } catch (Throwable $e) {
         nb_fail($e->getMessage(), 500);
