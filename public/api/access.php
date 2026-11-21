@@ -198,15 +198,16 @@ if ($sub) {
             $features = nb_strip_prime_only($features);
         }
     }
-    nb_json($base + [
+    nb_json(array_merge($base, [
         'tier' => $tier,
         'trialActive' => false,
+        'trialExpiresAt' => null,
         'subscriptionActive' => true,
         'subscriptionExpiresAt' => $sub['expires_at'],
         'batchId' => $batch['id'] ?? null,
         'batchTitle' => $batchTitle,
         'features' => $features,
-    ]);
+    ]));
 }
 
 if ($trialActive) {
