@@ -760,6 +760,147 @@ function assignQuestions(
   }
 }
 
+/* ------------------------ page-wise NCERT questions --------------------- */
+//
+// Extra question set: NeetBuddy's page-wise NCERT Biology questions, stored as
+// static JSON under /ncert/pagewise/. Each question is tied to an NCERT page;
+// a whole page is first matched to the closest topic (section) of the chapter,
+// then every question goes to the closest paragraph inside that topic.
+// Ids live at 1,000,000,000+ so they never collide with bank/PYQ ids.
+
+type PageWiseQuestion = {
+  id: number;
+  pyq: string | null;
+  year: number | null;
+  type: string;
+  q: string;
+  o: string[];
+  a: number;
+  e: string | null;
+};
+type PageWisePage = { pg: number; title: string; desc: string; questions: PageWiseQuestion[] };
+type PageWiseChapter = { id: string; title: string; pages: PageWisePage[] };
+type PageWiseIndex = { chapters: { id: string; title: string; file: string; count: number }[] };
+
+const PAGEWISE_BASE = "/ncert/pagewise";
+let pageWiseIndexPromise: Promise<PageWiseIndex | null> | null = null;
+
+async function fetchJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { cache: "force-cache" });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function getPageWiseChapter(chapter: BookChapter): Promise<PageWiseChapter | null> {
+  if (chapter.subject && !/bio/i.test(String(chapter.subject))) return null;
+  pageWiseIndexPromise ??= fetchJson<PageWiseIndex>(`${PAGEWISE_BASE}/index.json`);
+  const index = await pageWiseIndexPromise;
+  if (!index?.chapters?.length) {
+    pageWiseIndexPromise = null;
+    return null;
+  }
+  const want = normName(chapter.title);
+  const wantSlug = normName(chapter.slug ?? "");
+  let hit =
+    index.chapters.find((c) => normName(c.title) === want) ??
+    index.chapters.find((c) => wantSlug && normName(c.title) === wantSlug);
+  if (!hit) {
+    const ranked = index.chapters
+      .map((c) => ({
+        c,
+        score: Math.max(labelSimilarity(c.title, chapter.title), labelSimilarity(c.title, chapter.slug ?? "")),
+      }))
+      .sort((a, b) => b.score - a.score);
+    if (ranked[0] && ranked[0].score >= 0.6 && (!ranked[1] || ranked[0].score > ranked[1].score))
+      hit = ranked[0].c;
+  }
+  if (!hit) return null;
+  return fetchJson<PageWiseChapter>(`${PAGEWISE_BASE}/${hit.file}`);
+}
+
+function pageWiseToQuestion(q: PageWiseQuestion): KeyPointQuestion {
+  const options = q.o.map((text, i) => ({ key: LETTERS[i] ?? String(i + 1), text }));
+  return {
+    key: `${q.pyq ? "pyq" : "qb"}:${q.id}`,
+    source: q.pyq ? "pyq" : "qb",
+    id: q.id,
+    question: q.pyq ? `${q.q}<br><i>(${q.pyq})</i>` : q.q,
+    options,
+    correctKey: options[q.a]?.key ?? null,
+    explanation: q.e,
+    imageUrl: null,
+    explanationImageUrl: null,
+    difficulty: null,
+    year: q.year,
+  };
+}
+
+/** Adds the page-wise questions to the chapter's paragraphs (never drops one). */
+async function attachPageWiseQuestions(chapter: BookChapter, topics: KeyPointTopic[]) {
+  const data = await getPageWiseChapter(chapter).catch(() => null);
+  if (!data?.pages?.length) return;
+
+  const candidates = topics.filter((t) => t.paras.some((p) => p.kind === "paragraph"));
+  if (!candidates.length) return;
+  const topicBag = new Map<string, Set<string>>();
+  for (const t of candidates) {
+    const bag = new Set<string>(comparableTokens(t.title));
+    for (const p of t.paras) if (p.kind === "paragraph") for (const w of comparableTokens(pageText(p))) bag.add(w);
+    topicBag.set(t.key, bag);
+  }
+  const paraTokens = new Map<KeyPointPara, Set<string>>();
+  const tokensOfPara = (p: KeyPointPara) => {
+    let t = paraTokens.get(p);
+    if (!t) {
+      t = comparableTokens(pageText(p));
+      paraTokens.set(p, t);
+    }
+    return t;
+  };
+
+  let prevIndex = 0;
+  for (const page of data.pages) {
+    const pageTokens = comparableTokens(
+      [page.title, page.desc, ...page.questions.map((q) => `${q.q} ${q.o.join(" ")} ${q.e ?? ""}`)].join(" "),
+    );
+    // NCERT pages run in order, so lean slightly toward the topic the
+    // previous page landed in or the one right after it.
+    const ranked = candidates
+      .map((t, i) => {
+        let score = overlap(pageTokens, topicBag.get(t.key)!);
+        if (t.key === "intro") score *= 0.6;
+        if (i === prevIndex || i === prevIndex + 1) score *= 1.15;
+        return { t, i, score };
+      })
+      .sort((a, b) => b.score - a.score);
+    const best = ranked[0];
+    const topic = best.t;
+    if (best.score > 0) prevIndex = best.i;
+    const paras = topic.paras.filter((p) => p.kind === "paragraph");
+    const headerTokens = comparableTokens(`${page.title} ${page.desc}`);
+
+    for (const raw of page.questions) {
+      const q = pageWiseToQuestion(raw);
+      const qTokens = comparableTokens(`${raw.q} ${raw.o.join(" ")} ${raw.e ?? ""}`);
+      let target = paras[0];
+      let top = -1;
+      for (const p of paras) {
+        const pt = tokensOfPara(p);
+        const score = overlap(qTokens, pt) + 0.3 * overlap(headerTokens, pt);
+        if (score > top) {
+          top = score;
+          target = p;
+        }
+      }
+      target.questions.push(q);
+    }
+  }
+}
+
 /** Everything the Key Points page needs for one chapter. */
 export async function getChapterKeyPoints(slug: string): Promise<ChapterKeyPoints> {
   const bookData = await getBookChapter(slug);
@@ -790,6 +931,7 @@ export async function getChapterKeyPoints(slug: string): Promise<ChapterKeyPoint
     }
   }
 
+  await attachPageWiseQuestions(chapter, topics);
   assignQuestions(topics, pyqsByBlock, qb);
   const questionTotal = topics.reduce((n, t) => n + t.questionCount, 0);
   return { chapter, topics, questionTotal };

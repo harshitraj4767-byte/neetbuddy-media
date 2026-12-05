@@ -1,0 +1,197 @@
+{
+ "version": 1,
+ "chapters": [
+  {
+   "id": "c11-1",
+   "title": "The Living World",
+   "file": "c11-1.json",
+   "count": 91
+  },
+  {
+   "id": "c11-2",
+   "title": "Biological Classification",
+   "file": "c11-2.json",
+   "count": 186
+  },
+  {
+   "id": "c11-3",
+   "title": "Plant Kingdom",
+   "file": "c11-3.json",
+   "count": 176
+  },
+  {
+   "id": "c11-4",
+   "title": "Animal Kingdom",
+   "file": "c11-4.json",
+   "count": 216
+  },
+  {
+   "id": "c11-5",
+   "title": "Morphology of Flowering Plants",
+   "file": "c11-5.json",
+   "count": 177
+  },
+  {
+   "id": "c11-6",
+   "title": "Anatomy of Flowering Plants",
+   "file": "c11-6.json",
+   "count": 129
+  },
+  {
+   "id": "c11-7",
+   "title": "Structural Organisation in Animals",
+   "file": "c11-7.json",
+   "count": 123
+  },
+  {
+   "id": "c11-8",
+   "title": "Cell: The Unit of Life",
+   "file": "c11-8.json",
+   "count": 224
+  },
+  {
+   "id": "c11-9",
+   "title": "Biomolecules",
+   "file": "c11-9.json",
+   "count": 171
+  },
+  {
+   "id": "c11-10",
+   "title": "Cell Cycle and Cell Division",
+   "file": "c11-10.json",
+   "count": 134
+  },
+  {
+   "id": "c11-11",
+   "title": "Photosynthesis in Higher Plants",
+   "file": "c11-11.json",
+   "count": 166
+  },
+  {
+   "id": "c11-12",
+   "title": "Respiration in Plants",
+   "file": "c11-12.json",
+   "count": 104
+  },
+  {
+   "id": "c11-13",
+   "title": "Plant Growth and Development",
+   "file": "c11-13.json",
+   "count": 128
+  },
+  {
+   "id": "c11-14",
+   "title": "Breathing and Exchange of Gases",
+   "file": "c11-14.json",
+   "count": 107
+  },
+  {
+   "id": "c11-15",
+   "title": "Body Fluids and Circulation",
+   "file": "c11-15.json",
+   "count": 127
+  },
+  {
+   "id": "c11-16",
+   "title": "Excretory Products and their Elimination",
+   "file": "c11-16.json",
+   "count": 109
+  },
+  {
+   "id": "c11-17",
+   "title": "Locomotion and Movement",
+   "file": "c11-17.json",
+   "count": 119
+  },
+  {
+   "id": "c11-18",
+   "title": "Neural Control and Coordination",
+   "file": "c11-18.json",
+   "count": 93
+  },
+  {
+   "id": "c11-19",
+   "title": "Chemical Coordination and Integration",
+   "file": "c11-19.json",
+   "count": 132
+  },
+  {
+   "id": "c12-1",
+   "title": "Sexual Reproduction in Flowering Plants",
+   "file": "c12-1.json",
+   "count": 215
+  },
+  {
+   "id": "c12-2",
+   "title": "Human Reproduction",
+   "file": "c12-2.json",
+   "count": 167
+  },
+  {
+   "id": "c12-3",
+   "title": "Reproductive Health",
+   "file": "c12-3.json",
+   "count": 113
+  },
+  {
+   "id": "c12-4",
+   "title": "Principles of Inheritance and Variation",
+   "file": "c12-4.json",
+   "count": 230
+  },
+  {
+   "id": "c12-5",
+   "title": "Molecular Basis of Inheritance",
+   "file": "c12-5.json",
+   "count": 258
+  },
+  {
+   "id": "c12-6",
+   "title": "Evolution",
+   "file": "c12-6.json",
+   "count": 170
+  },
+  {
+   "id": "c12-7",
+   "title": "Human Health and Disease",
+   "file": "c12-7.json",
+   "count": 183
+  },
+  {
+   "id": "c12-8",
+   "title": "Microbes in Human Welfare",
+   "file": "c12-8.json",
+   "count": 123
+  },
+  {
+   "id": "c12-9",
+   "title": "Biotechnology: Principles and Processes",
+   "file": "c12-9.json",
+   "count": 160
+  },
+  {
+   "id": "c12-10",
+   "title": "Biotechnology and its Applications",
+   "file": "c12-10.json",
+   "count": 129
+  },
+  {
+   "id": "c12-11",
+   "title": "Organisms and Populations",
+   "file": "c12-11.json",
+   "count": 123
+  },
+  {
+   "id": "c12-12",
+   "title": "Ecosystem",
+   "file": "c12-12.json",
+   "count": 108
+  },
+  {
+   "id": "c12-13",
+   "title": "Biodiversity and Conservation",
+   "file": "c12-13.json",
+   "count": 133
+  }
+ ]
+}
