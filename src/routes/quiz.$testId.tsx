@@ -225,7 +225,12 @@ function QuizPlayer() {
       // Contest re-attempt guard: contests are one-shot per user.
       // If a completed attempt already exists for this user/contest test, block.
       if (user && (t as Test).type === "contest") {
-        const prior = await getContestPriorAttempt({ data: { testId } });
+        let prior: Awaited<ReturnType<typeof getContestPriorAttempt>> = null;
+        try {
+          prior = await getContestPriorAttempt({ data: { testId } });
+        } catch (err) {
+          console.warn("[quiz] contest prior-attempt check failed", err);
+        }
         if (prior?.id) {
           setAlreadyAttempted({
             contestId: prior.contestId ?? null,
@@ -240,7 +245,12 @@ function QuizPlayer() {
       // cap to 10 questions / 5 minutes regardless of the underlying test's config.
       let battleActive = false;
       if (user) {
-        const bm = await getActiveBattleMatch({ data: { testId } });
+        let bm: Awaited<ReturnType<typeof getActiveBattleMatch>> = null;
+        try {
+          bm = await getActiveBattleMatch({ data: { testId } });
+        } catch (err) {
+          console.warn("[quiz] battle match check failed", err);
+        }
         if (bm?.id) {
           battleActive = bm.joined;
           if (bm.joined) setBattleMatchId(bm.id);
@@ -388,7 +398,12 @@ function QuizPlayer() {
       // CBT sets never resume: each attempt is a fresh timed paper.
       const isPracticeTest = (t as Test).type === "practice" && mode !== "cbt";
       if (user) {
-        const marks = await getQuizUserMarks({ data: { questionIds: ids } });
+        let marks: { bookmarks: string[]; wrong: string[] } = { bookmarks: [], wrong: [] };
+        try {
+          marks = await getQuizUserMarks({ data: { questionIds: ids } });
+        } catch (err) {
+          console.warn("[quiz] could not load bookmarks / mistakes", err);
+        }
         const existingBm = marks.bookmarks;
         const existingWrong = marks.wrong;
         if (existingBm.length) setBookmarks(new Set(existingBm));
@@ -399,7 +414,12 @@ function QuizPlayer() {
           setWrongMarks(new Set(existingWrong));
         }
         if (isPracticeTest) {
-          const prev = await getLatestQuizAttempt({ data: { testId } });
+          let prev: Awaited<ReturnType<typeof getLatestQuizAttempt>> = null;
+          try {
+            prev = await getLatestQuizAttempt({ data: { testId } });
+          } catch (err) {
+            console.warn("[quiz] could not load previous attempt", err);
+          }
           if (prev) {
             setAttemptId(prev.id);
             if (prev.answers && typeof prev.answers === "object")

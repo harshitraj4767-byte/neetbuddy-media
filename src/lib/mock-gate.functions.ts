@@ -1,45 +1,32 @@
-// Mock-test entry gate. Now purely entitlement-based: users need "mock_tests"
-// feature (included in Essential/Trial+). Bonus charging removed.
-// Trial users get only 5 first-time mock attempts (lifetime).
+// Mock-test entry gate. Mocks live in the Hostinger MySQL `tests` table (the
+// same source /api/mocks.php lists from), so the gate checks MySQL — not
+// Supabase — and never blocks a student from opening a mock that exists.
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { requireFeature } from "@/lib/access.server";
-import { consumeTrialQuota, TRIAL_LIMITS } from "@/lib/trial-limits.server";
 
 export const MOCK_COST_BONUS = 0;
 
 export const startMockAttempt = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d) => z.object({ test_id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-
-    const { data: test, error: tErr } = await supabase
-      .from("tests")
-      .select("id,type")
-      .eq("id", data.test_id)
-      .maybeSingle();
-    if (tErr) throw new Error(tErr.message);
-    if (!test) throw new Error("Test not found");
-    if (test.type !== "mock") {
-      return { ok: true as const, charged: 0, reason: "not_mock" };
+  .validator((d: { test_id?: string; testId?: string } | undefined) => d ?? {})
+  .handler(async ({ data }) => {
+    const testId = data.test_id || data.testId;
+    if (!testId) {
+      return { ok: true as const, charged: 0, reason: "no_id" };
     }
 
-    // Resume existing attempt for free — doesn't count against trial quota.
-    const { data: existing } = await supabase
-      .from("attempts")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("test_id", data.test_id)
-      .limit(1);
-    if (existing && existing.length > 0) {
-      return { ok: true as const, charged: 0, reason: "resume" };
+    try {
+      const { queryOne } = await import("@/lib/db/mysql.server");
+      const test = await queryOne<{ id: string; type: string }>(
+        `SELECT id, type FROM tests WHERE id = ? LIMIT 1`,
+        [testId],
+      );
+      if (!test) {
+        return { ok: true as const, charged: 0, reason: "not_found_fallback" };
+      }
+      return { ok: true as const, charged: 0, reason: test.type === "mock" ? "entitled" : "not_mock" };
+    } catch (e) {
+      // Never block the start flow on a transient DB error; the quiz page
+      // loads the test itself (with its own /api/quiz.php fallback).
+      console.warn("startMockAttempt non-blocking error:", e);
+      return { ok: true as const, charged: 0, reason: "fallback" };
     }
-
-    // Must have mock_tests feature.
-    await requireFeature(userId, "mock_tests");
-    // Trial users: first 5 mock attempts only.
-    await consumeTrialQuota(userId, TRIAL_LIMITS.mockAttempt);
-    return { ok: true as const, charged: 0, reason: "entitled" };
   });
