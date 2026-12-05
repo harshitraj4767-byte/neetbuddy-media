@@ -9,7 +9,7 @@ const ITEMS = [
   { to: "/quiz", label: "Quiz", icon: Brain, match: ["/quiz", "/subjects", "/generate", "/battlegrounds", "/contest"] },
   { to: "/test", label: "Test", icon: ClipboardList, match: ["/test", "/mocks", "/pyqs"] },
   { to: "/study", label: "Study", icon: GraduationCap, match: ["/study"] },
-  { to: "/study-essentials", label: "Books", icon: BookOpen, match: ["/study-essentials", "/ncert-key-points", "/ncert-highlights", "/highlighted-ncert", "/flashcards", "/neetlab", "/study-view"] },
+  { to: "/study-essentials", label: "Books", icon: BookOpen, match: ["/study-essentials", "/ncert-key-points", "/ncert-pages", "/ncert-highlights", "/highlighted-ncert", "/flashcards", "/neetlab", "/study-view"] },
   { to: "/analyse", label: "Analyse", icon: LineChart, match: ["/analyse", "/ai-path", "/score-predictor", "/progress", "/bookmarks", "/mistakes", "/analytics", "/improvement"] },
 ] as const;
 
@@ -32,7 +32,9 @@ export function BottomNav() {
   // Full-screen readers/players pass ?mode= — their own action bar owns the
   // bottom of the screen, so the tab bar must get out of the way.
   const inPlayer =
-    pathname.startsWith("/ncert-key-points") && /(?:^|[?&])mode=/.test(loc.searchStr ?? "");
+    (pathname.startsWith("/ncert-key-points") && /(?:^|[?&])mode=/.test(loc.searchStr ?? "")) ||
+    // NCERT Page Practice chapter player (?ch=) has its own bottom bar.
+    (pathname.startsWith("/ncert-pages") && /(?:^|[?&])ch=/.test(loc.searchStr ?? ""));
   const hidden = !isSmall || !user || inPlayer || pathname === "/" || HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
 
   useEffect(() => {

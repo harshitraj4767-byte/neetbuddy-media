@@ -47,6 +47,7 @@ import { Route as MistakesRouteImport } from './routes/mistakes'
 import { Route as MocksRouteImport } from './routes/mocks'
 import { Route as NcertHighlightsRouteImport } from './routes/ncert-highlights'
 import { Route as NcertKeyPointsRouteImport } from './routes/ncert-key-points'
+import { Route as NcertPagesRouteImport } from './routes/ncert-pages'
 import { Route as NcertPracticeRouteImport } from './routes/ncert-practice'
 import { Route as NeetlabRouteImport } from './routes/neetlab'
 import { Route as PremiumRouteImport } from './routes/premium'
@@ -289,6 +290,11 @@ const NcertHighlightsRoute = NcertHighlightsRouteImport.update({
 const NcertKeyPointsRoute = NcertKeyPointsRouteImport.update({
   id: '/ncert-key-points',
   path: '/ncert-key-points',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NcertPagesRoute = NcertPagesRouteImport.update({
+  id: '/ncert-pages',
+  path: '/ncert-pages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NcertPracticeRoute = NcertPracticeRouteImport.update({
@@ -606,6 +612,7 @@ export interface FileRoutesByFullPath {
   '/mocks': typeof MocksRoute
   '/ncert-highlights': typeof NcertHighlightsRoute
   '/ncert-key-points': typeof NcertKeyPointsRoute
+  '/ncert-pages': typeof NcertPagesRoute
   '/ncert-practice': typeof NcertPracticeRoute
   '/neetlab': typeof NeetlabRoute
   '/premium': typeof PremiumRoute
@@ -699,6 +706,7 @@ export interface FileRoutesByTo {
   '/mocks': typeof MocksRoute
   '/ncert-highlights': typeof NcertHighlightsRoute
   '/ncert-key-points': typeof NcertKeyPointsRoute
+  '/ncert-pages': typeof NcertPagesRoute
   '/ncert-practice': typeof NcertPracticeRoute
   '/neetlab': typeof NeetlabRoute
   '/premium': typeof PremiumRoute
@@ -793,6 +801,7 @@ export interface FileRoutesById {
   '/mocks': typeof MocksRoute
   '/ncert-highlights': typeof NcertHighlightsRoute
   '/ncert-key-points': typeof NcertKeyPointsRoute
+  '/ncert-pages': typeof NcertPagesRoute
   '/ncert-practice': typeof NcertPracticeRoute
   '/neetlab': typeof NeetlabRoute
   '/premium': typeof PremiumRoute
@@ -888,6 +897,7 @@ export interface FileRouteTypes {
     | '/mocks'
     | '/ncert-highlights'
     | '/ncert-key-points'
+    | '/ncert-pages'
     | '/ncert-practice'
     | '/neetlab'
     | '/premium'
@@ -981,6 +991,7 @@ export interface FileRouteTypes {
     | '/mocks'
     | '/ncert-highlights'
     | '/ncert-key-points'
+    | '/ncert-pages'
     | '/ncert-practice'
     | '/neetlab'
     | '/premium'
@@ -1074,6 +1085,7 @@ export interface FileRouteTypes {
     | '/mocks'
     | '/ncert-highlights'
     | '/ncert-key-points'
+    | '/ncert-pages'
     | '/ncert-practice'
     | '/neetlab'
     | '/premium'
@@ -1168,6 +1180,7 @@ export interface RootRouteChildren {
   MocksRoute: typeof MocksRoute
   NcertHighlightsRoute: typeof NcertHighlightsRoute
   NcertKeyPointsRoute: typeof NcertKeyPointsRoute
+  NcertPagesRoute: typeof NcertPagesRoute
   NcertPracticeRoute: typeof NcertPracticeRoute
   NeetlabRoute: typeof NeetlabRoute
   PremiumRoute: typeof PremiumRoute
@@ -1481,6 +1494,13 @@ declare module '@tanstack/react-router' {
       path: '/ncert-key-points'
       fullPath: '/ncert-key-points'
       preLoaderRoute: typeof NcertKeyPointsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ncert-pages': {
+      id: '/ncert-pages'
+      path: '/ncert-pages'
+      fullPath: '/ncert-pages'
+      preLoaderRoute: typeof NcertPagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ncert-practice': {
@@ -1947,6 +1967,7 @@ const rootRouteChildren: RootRouteChildren = {
   MocksRoute: MocksRoute,
   NcertHighlightsRoute: NcertHighlightsRoute,
   NcertKeyPointsRoute: NcertKeyPointsRoute,
+  NcertPagesRoute: NcertPagesRoute,
   NcertPracticeRoute: NcertPracticeRoute,
   NeetlabRoute: NeetlabRoute,
   PremiumRoute: PremiumRoute,

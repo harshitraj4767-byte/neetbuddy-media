@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageShell } from "@/components/page-shell";
 import { NavTiles, HubHero, type NavTile } from "@/components/nav-tiles";
-import { BookOpen, Highlighter, ScrollText, Layers, GraduationCap, BookMarked, FlaskConical, ListChecks } from "lucide-react";
+import { BookOpen, Highlighter, ScrollText, Layers, GraduationCap, BookMarked, FlaskConical, ListChecks, FileText } from "lucide-react";
 import { ShortNotesBrowser } from "@/components/short-notes-browser";
 
 export const Route = createFileRoute("/study-essentials")({
@@ -33,6 +33,7 @@ function StudyEssentialsPage() {
 
   const tiles: NavTile[] = [
     { to: "/ncert-key-points", label: "NCERT Nuggets", tag: "Para + Qs", accent: "blue", desc: "Read a key NCERT para, then solve every question from it.", Icon: GraduationCap, image: publicMediaAsset("illustrations/i3d-ncert-highlights.png"), imageAlt: "3D graduation cap on books icon" },
+    { to: "/ncert-pages", label: "NCERT Page Practice", tag: "Page-wise", accent: "orange", desc: "Every NCERT Biology page with its own questions, PYQs and source lines.", Icon: FileText, image: publicMediaAsset("illustrations/i3d-study-materials.png"), imageAlt: "3D study materials icon" },
     { to: "/highlighted-ncert", label: "Highlighted NCERT", tag: "Important", accent: "amber", desc: "Important NCERT lines, highlighted for you.", Icon: Highlighter, image: publicMediaAsset("illustrations/i3d-highlighted-ncert.png"), imageAlt: "3D highlighter pen icon" },
     { label: "Short Notes", tag: "Revision", accent: "emerald", desc: "Crisp chapter-wise revision notes.", Icon: ScrollText, onClick: () => setView("short_notes"), image: publicMediaAsset("illustrations/i3d-short-notes.png"), imageAlt: "3D notebook icon" },
     { to: "/flashcards", label: "Flashcards", tag: "Recall", accent: "violet", desc: "Quick-recall cards for active revision.", Icon: Layers, image: publicMediaAsset("illustrations/i3d-flashcards.png"), imageAlt: "3D flashcards icon" },

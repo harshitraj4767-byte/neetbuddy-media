@@ -692,3 +692,7 @@
 .nbx-foot { position:relative; z-index:2; text-align:center; font-size:.72rem; opacity:.55; padding: 14px; }
 @media (min-width: 900px) { .nbx-actions { flex-direction: row; width: auto; } .nbx-btn { padding: 0 28px; } }
 @media (prefers-reduced-motion: reduce) { .nbx-orb, .nbx-mascot { animation: none; } }
+
+/* NCERT Page Practice: statement lists are numbered I, II, III (options refer to them). */
+.pp-q ol { list-style-type: upper-roman !important; padding-left: 1.75rem; margin: 0.5rem 0; }
+.pp-q ol li { margin: 0.15rem 0; }

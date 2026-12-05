@@ -54,6 +54,7 @@ const GROUPS: Group[] = [
       { to: "/pyqs", label: "NEET PYQs" },
       { to: "/flashcards", label: "Flashcards" },
       { to: "/ncert-key-points", label: "NCERT Nuggets" },
+      { to: "/ncert-pages", label: "NCERT Page Practice" },
       { to: "/highlighted-ncert", label: "Highlighted NCERT" },
       { to: "/neetlab", label: "NEETLab" },
       { to: "/bookmarks", label: "Bookmarks" },
