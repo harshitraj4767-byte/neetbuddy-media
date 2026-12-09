@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
-import { createRazorpayOrder, verifyRazorpayPayment } from "@/lib/razorpay.functions";
+import { createRazorpayOrder, verifyRazorpayPayment, confirmMyPendingPayments } from "@/lib/razorpay.functions";
 import { getMySubscription } from "@/lib/subscriptions.functions";
 import { listActiveBatches, validateCoupon } from "@/lib/batches.functions";
 import { FEATURE_LABEL_MAP } from "@/lib/feature-labels";
@@ -47,6 +47,7 @@ function PremiumPage() {
   const [active, setActive] = useState<Batch | null>(null);
   const list = useServerFn(listActiveBatches);
   const getSub = useServerFn(getMySubscription);
+  const confirmPendingOnLoad = useServerFn(confirmMyPendingPayments);
 
   useEffect(() => {
     (async () => {
@@ -81,6 +82,8 @@ function PremiumPage() {
         });
       }
       if (user) {
+        // Unlock any payment that completed after the checkout closed.
+        try { await confirmPendingOnLoad(); } catch {}
         try {
           const aRes = await fetch("/api/access.php", { credentials: "include" });
           if (aRes.ok) {
@@ -214,6 +217,7 @@ function OrderSummary({ batch, onClose, userEmail, userName, onSuccess }: { batc
   const validate = useServerFn(validateCoupon);
   const create = useServerFn(createRazorpayOrder);
   const verify = useServerFn(verifyRazorpayPayment);
+  const confirmPending = useServerFn(confirmMyPendingPayments);
 
   const base = Number(batch.discounted_price);
   const total = applied ? applied.final : base;
@@ -254,7 +258,15 @@ function OrderSummary({ batch, onClose, userEmail, userName, onSuccess }: { batc
             } catch (e: any) { toast.error(e.message); }
             finally { resolve(); }
           },
-          modal: { ondismiss: () => resolve() },
+          modal: {
+            // UPI / app hand-offs can finish after the sheet closes.
+            ondismiss: () => {
+              confirmPending()
+                .then((r: any) => { if (r?.activated) { toast.success("Premium activated!"); onSuccess(); } })
+                .catch(() => {})
+                .finally(() => resolve());
+            },
+          },
         });
         rzp.open();
       });

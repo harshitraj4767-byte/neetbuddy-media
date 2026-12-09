@@ -5,24 +5,24 @@ require_once __DIR__ . '/auth/lib.php';
 
 nb_cors();
 
- = nb_pdo();
- = nb_current_user();
- = ['id'] ?? null;
- = ['REQUEST_METHOD'] ?? 'GET';
+$pdo = nb_pdo();
+$user = nb_current_user($pdo);
+$userId = $user['id'] ?? null;
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-if ( === 'GET') {
-     = [];
-    if () {
+if ($method === 'GET') {
+    $items = [];
+    if ($userId) {
         try {
-             = ->prepare('SELECT id, kind, title, body, link, read_at, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50');
-            ->execute([]);
-             = ->fetchAll(PDO::FETCH_ASSOC);
-        } catch (Throwable ) {}
+            $stmt = $pdo->prepare('SELECT id, kind, title, body, link, read_at, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50');
+            $stmt->execute([$userId]);
+            $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
     }
 
-    if (empty()) {
+    if (empty($items)) {
         // High-yield platform notifications for NEET Buddy users
-         = [
+        $items = [
             [
                 'id' => 'notif-dpp-100',
                 'kind' => 'dpp',
@@ -53,24 +53,24 @@ if ( === 'GET') {
         ];
     }
 
-    nb_json();
+    nb_json($items);
 }
 
-if ( === 'POST') {
-     = json_decode(file_get_contents('php://input'), true) ?? ;
-     = ['action'] ?? 'read';
-     = ['id'] ?? null;
+if ($method === 'POST') {
+    $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+    $action = $input['action'] ?? 'read';
+    $notifId = $input['id'] ?? null;
 
-    if () {
+    if ($userId) {
         try {
-            if ( === 'read_all') {
-                 = ->prepare('UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND read_at IS NULL');
-                ->execute([]);
-            } elseif () {
-                 = ->prepare('UPDATE notifications SET read_at = NOW() WHERE id = ? AND user_id = ?');
-                ->execute([, ]);
+            if ($action === 'read_all') {
+                $stmt = $pdo->prepare('UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND read_at IS NULL');
+                $stmt->execute([$userId]);
+            } elseif ($notifId) {
+                $stmt = $pdo->prepare('UPDATE notifications SET read_at = NOW() WHERE id = ? AND user_id = ?');
+                $stmt->execute([$notifId, $userId]);
             }
-        } catch (Throwable ) {}
+        } catch (Throwable $e) {}
     }
 
     nb_json(['ok' => true]);

@@ -5,37 +5,42 @@ require_once __DIR__ . '/auth/lib.php';
 
 nb_cors();
 
- = nb_pdo();
- = ['batch_id'] ?? null;
+$pdo = nb_pdo();
+$batchId = $_GET['batch_id'] ?? null;
 
-if () {
+if ($batchId) {
     try {
-         = ->prepare('SELECT * FROM batches WHERE id = :id');
-        ->execute([':id' => ]);
-         = ->fetch(PDO::FETCH_ASSOC);
-        if () {
-            nb_json(['batch' => ]);
+        $stmt = $pdo->prepare('SELECT * FROM batches WHERE id = :id');
+        $stmt->execute([':id' => $batchId]);
+        $batch = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($batch) {
+            if (isset($batch['features']) && is_string($batch['features'])) {
+                $batch['features'] = json_decode($batch['features'], true) ?: [];
+            }
+            nb_json(['batch' => $batch]);
         }
-    } catch (Throwable ) {}
+    } catch (Throwable $e) {}
     nb_fail('Batch not found', 404);
 }
 
 try {
-     = ->query('SELECT id, title, image_url, price, discounted_price, duration_days, features, ai_description, short_tagline, sort_order FROM batches WHERE active = 1 ORDER BY sort_order ASC, created_at ASC');
-     = ->fetchAll(PDO::FETCH_ASSOC);
-    if (!empty()) {
-        foreach ( as &) {
-            if (isset(['features']) && is_string(['features'])) {
-                ['features'] = json_decode(['features'], true) ?: [];
+    $stmt = $pdo->query('SELECT id, title, image_url, price, discounted_price, duration_days, features, ai_description, short_tagline, sort_order FROM batches WHERE active = 1 ORDER BY sort_order ASC, created_at ASC');
+    $batches = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if (!empty($batches)) {
+        foreach ($batches as &$b) {
+            if (isset($b['features']) && is_string($b['features'])) {
+                $b['features'] = json_decode($b['features'], true) ?: [];
             }
         }
-        unset();
-        nb_json();
+        unset($b);
+        nb_json($batches);
     }
-} catch (Throwable ) {}
+} catch (Throwable $e) {
+    error_log('[batches] ' . $e->getMessage());
+}
 
 // Fallback active batches so Premium page never fails or shows empty
- = [
+$fallback = [
     [
         'id' => '11111111-2222-3333-4444-555555555501',
         'title' => 'NEET 2026 Rankers Batch',
@@ -79,4 +84,4 @@ try {
     ]
 ];
 
-nb_json();
+nb_json($fallback);

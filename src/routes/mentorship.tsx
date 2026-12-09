@@ -12,6 +12,7 @@ import {
   Star, ShieldCheck, Users, Clock, Loader2, Tag, X,
 } from "lucide-react";
 import { listFeaturedSelections } from "@/lib/selections.functions";
+import { confirmMyPendingPayments } from "@/lib/razorpay.functions";
 import {
   previewMentorshipCoupon,
   createMentorshipOrder,
@@ -85,6 +86,7 @@ function MentorshipPurchasePage() {
   const previewFn = useServerFn(previewMentorshipCoupon);
   const createOrder = useServerFn(createMentorshipOrder);
   const verifyPayment = useServerFn(verifyMentorshipPayment);
+  const confirmPending = useServerFn(confirmMyPendingPayments);
   const plan = PLANS.find((p) => p.key === selected)!;
   const payable = applied?.finalAmount ?? plan.price;
 
@@ -140,7 +142,11 @@ function MentorshipPurchasePage() {
           }
         },
         modal: {
-          ondismiss: () => setBusy(false),
+          ondismiss: () => {
+            setBusy(false);
+            // UPI / app hand-offs can finish after the sheet closes.
+            confirmPending().then((r: any) => { if (r?.activated) toast.success("Mentorship activated"); }).catch(() => {});
+          },
         },
       });
       rzp.open();

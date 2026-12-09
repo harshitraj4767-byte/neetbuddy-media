@@ -1,32 +1,31 @@
 <?php
 declare(strict_types=1);
+
 require_once __DIR__ . '/auth/lib.php';
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Credentials: true');
- = ['HTTP_ORIGIN'] ?? '*';
-header('Access-Control-Allow-Origin: ' . );
-header('Access-Control-Allow-Methods: GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-if (['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
- = nb_pdo();
- = ['subject_id'] ?? null;
- = ['chapter_id'] ?? null;
+nb_cors();
 
- = 'SELECT * FROM study_materials WHERE 1=1';
- = [];
-if () {
-     .= ' AND subject_id = :sid';
-    [':sid'] = ;
+$pdo = nb_pdo();
+$subjectId = $_GET['subject_id'] ?? null;
+$chapterId = $_GET['chapter_id'] ?? null;
+
+$sql = 'SELECT * FROM study_materials WHERE 1=1';
+$params = [];
+if ($subjectId) {
+    $sql .= ' AND subject_id = :sid';
+    $params[':sid'] = $subjectId;
 }
-if () {
-     .= ' AND chapter_id = :cid';
-    [':cid'] = ;
+if ($chapterId) {
+    $sql .= ' AND chapter_id = :cid';
+    $params[':cid'] = $chapterId;
 }
- .= ' ORDER BY order_index ASC LIMIT 100';
+$sql .= ' ORDER BY order_index ASC LIMIT 100';
 
- = ->prepare();
-->execute();
- = ->fetchAll(PDO::FETCH_ASSOC);
-
-echo json_encode(['materials' => ]);
+try {
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    nb_json(['materials' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+} catch (Throwable $e) {
+    error_log('[study] ' . $e->getMessage());
+    nb_json(['materials' => []]);
+}

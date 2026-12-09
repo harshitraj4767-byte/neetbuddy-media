@@ -760,15 +760,114 @@ if ($action === 'save_alert_ticker') {
     }
 }
 
+// ==========================================
+// RAZORPAY GATEWAY (keys are read by the Node checkout from admin_settings)
+// ==========================================
+function nb_rzp_config(PDO $pdo): array
+{
+    $stmt = $pdo->prepare("SELECT setting_value FROM admin_settings WHERE setting_key = 'razorpay_config' LIMIT 1");
+    $stmt->execute();
+    $raw = $stmt->fetchColumn();
+    $cfg = $raw ? json_decode((string)$raw, true) : null;
+    return is_array($cfg) ? $cfg : [];
+}
+
+function nb_rzp_public(array $cfg): array
+{
+    $keyId = (string)($cfg['key_id'] ?? '');
+    $secret = (string)($cfg['key_secret'] ?? '');
+    return [
+        'key_id' => $keyId,
+        'has_secret' => $secret !== '',
+        'secret_hint' => $secret !== '' ? '••••' . substr($secret, -4) : '',
+        'mode' => str_starts_with($keyId, 'rzp_live_') ? 'live' : (str_starts_with($keyId, 'rzp_test_') ? 'test' : ''),
+        'updated_at' => $cfg['updated_at'] ?? null,
+    ];
+}
+
+function nb_rzp_call(string $keyId, string $secret, string $path): array
+{
+    $ch = curl_init('https://api.razorpay.com/v1/' . $path);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_USERPWD => $keyId . ':' . $secret,
+        CURLOPT_TIMEOUT => 15,
+    ]);
+    $body = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    $json = is_string($body) ? json_decode($body, true) : null;
+    return ['code' => $code, 'json' => is_array($json) ? $json : [], 'error' => $err];
+}
+
+if ($action === 'razorpay_status') {
+    try {
+        nb_json(['success' => true, 'razorpay' => nb_rzp_public(nb_rzp_config($pdo))]);
+    } catch (Throwable $e) {
+        nb_fail($e->getMessage(), 500);
+    }
+}
+
 if ($action === 'save_razorpay') {
     $keyId = trim((string)($input['key_id'] ?? ''));
     $keySecret = trim((string)($input['key_secret'] ?? ''));
+    if (!preg_match('/^rzp_(test|live)_[A-Za-z0-9]+$/', $keyId)) {
+        nb_fail('Key ID should look like rzp_live_XXXX or rzp_test_XXXX', 422);
+    }
     try {
+        $current = nb_rzp_config($pdo);
+        if ($keySecret === '') {
+            // Blank secret = keep the saved one (only when the key id is unchanged).
+            if (($current['key_id'] ?? '') !== $keyId || empty($current['key_secret'])) {
+                nb_fail('Enter the Key Secret for this Key ID', 422);
+            }
+            $keySecret = (string)$current['key_secret'];
+        }
+        $test = nb_rzp_call($keyId, $keySecret, 'orders?count=1');
+        if ($test['code'] === 401) {
+            nb_fail('Razorpay rejected these keys. Check the Key ID and Secret pair.', 422);
+        }
+        $cfg = ['key_id' => $keyId, 'key_secret' => $keySecret, 'updated_at' => date('c')];
         $stmt = $pdo->prepare("INSERT INTO admin_settings (setting_key, setting_value) VALUES ('razorpay_config', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
-        $stmt->execute([json_encode(['key_id' => $keyId, 'key_secret' => $keySecret])]);
-        nb_json(['success' => true, 'message' => 'Razorpay configuration saved']);
+        $stmt->execute([json_encode($cfg)]);
+        nb_json(['success' => true, 'message' => 'Razorpay keys saved and verified', 'razorpay' => nb_rzp_public($cfg)]);
     } catch (Throwable $e) {
         nb_fail($e->getMessage(), 500);
+    }
+}
+
+if ($action === 'test_razorpay') {
+    $cfg = nb_rzp_config($pdo);
+    if (empty($cfg['key_id']) || empty($cfg['key_secret'])) {
+        nb_fail('No Razorpay keys saved yet', 422);
+    }
+    $test = nb_rzp_call((string)$cfg['key_id'], (string)$cfg['key_secret'], 'orders?count=1');
+    if ($test['code'] === 200) {
+        nb_json(['success' => true, 'message' => 'Connected to Razorpay (' . nb_rzp_public($cfg)['mode'] . ' mode)']);
+    }
+    $msg = $test['json']['error']['description'] ?? ($test['error'] ?: 'HTTP ' . $test['code']);
+    nb_fail('Razorpay test failed: ' . $msg, 422);
+}
+
+if ($action === 'clear_razorpay') {
+    try {
+        $pdo->exec("DELETE FROM admin_settings WHERE setting_key = 'razorpay_config'");
+        nb_json(['success' => true, 'message' => 'Razorpay keys removed']);
+    } catch (Throwable $e) {
+        nb_fail($e->getMessage(), 500);
+    }
+}
+
+if ($action === 'razorpay_payments') {
+    try {
+        $rows = $pdo->query("SELECT p.id, p.kind, p.item_title, p.amount_paise, p.status, p.rzp_order_id, p.rzp_payment_id, p.created_at, p.paid_at, u.email
+            FROM payment_orders p LEFT JOIN auth_users u ON u.id = p.user_id
+            ORDER BY p.created_at DESC LIMIT 50")->fetchAll(PDO::FETCH_ASSOC);
+        nb_json(['success' => true, 'payments' => $rows]);
+    } catch (Throwable $e) {
+        // Table is created on the first checkout.
+        nb_json(['success' => true, 'payments' => []]);
     }
 }
 
@@ -860,7 +959,8 @@ if ($action === 'get_social_links') {
 if ($action === 'get_settings') {
     try {
         $rows = $pdo->query("SELECT setting_key, setting_value FROM admin_settings")->fetchAll(PDO::FETCH_KEY_PAIR);
-        $razorpay = isset($rows['razorpay_config']) ? json_decode($rows['razorpay_config'], true) : ['key_id' => '', 'key_secret' => ''];
+        // Never send the Razorpay secret to the browser.
+        $razorpay = nb_rzp_public(isset($rows['razorpay_config']) ? (json_decode($rows['razorpay_config'], true) ?: []) : []);
         $ai = isset($rows['ai_config']) ? json_decode($rows['ai_config'], true) : ['lovable_ai_key' => '', 'gemini_api_key' => '', 'default_model' => 'gemini-1.5-flash'];
         $maint = isset($rows['maintenance']) ? json_decode($rows['maintenance'], true) : ['enabled' => 0, 'message' => ''];
         $ticker = isset($rows['alert_ticker']) ? json_decode($rows['alert_ticker'], true) : ['enabled' => 1, 'text' => '⚡ 100 Daily DPPs live for NEET 2026', 'link' => '/dpp'];

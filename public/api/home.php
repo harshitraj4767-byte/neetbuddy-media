@@ -1,35 +1,46 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/auth/lib.php';
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Credentials: true');
- = ['HTTP_ORIGIN'] ?? '*';
-header('Access-Control-Allow-Origin: ' . );
-header('Access-Control-Allow-Methods: GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-if (['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
- = nb_pdo();
+require_once __DIR__ . '/auth/lib.php';
+
+nb_cors();
+
+$pdo = nb_pdo();
+
+function nb_home_count(PDO $pdo, string $sql): int
+{
+    try {
+        return (int)$pdo->query($sql)->fetchColumn();
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
 
 // Stats for home page
- = (int)->query('SELECT COUNT(*) FROM questions')->fetchColumn();
- = (int)->query('SELECT COUNT(*) FROM profiles')->fetchColumn();
- = (int)->query('SELECT COUNT(*) FROM tests')->fetchColumn();
+$totalQuestions = nb_home_count($pdo, 'SELECT COUNT(*) FROM questions');
+$totalUsers = nb_home_count($pdo, 'SELECT COUNT(*) FROM profiles');
+$totalTests = nb_home_count($pdo, 'SELECT COUNT(*) FROM tests');
 
 // Featured / Upcoming Contests
- = ->query('SELECT id, title, description, duration_min, total_questions, prize_pool, starts_at, ends_at FROM tests WHERE type = "contest" AND (ends_at IS NULL OR ends_at > NOW()) ORDER BY starts_at ASC LIMIT 4');
- = ->fetchAll(PDO::FETCH_ASSOC);
+$contests = [];
+try {
+    $stmt = $pdo->query("SELECT id, title, description, duration_min, total_questions, prize_pool, starts_at, ends_at FROM tests WHERE type = 'contest' AND (ends_at IS NULL OR ends_at > NOW()) ORDER BY starts_at ASC LIMIT 4");
+    $contests = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {}
 
 // Daily DPP
- = ->query('SELECT id, title, total_questions, duration_min FROM tests WHERE type = "dpp" OR type = "daily" ORDER BY created_at DESC LIMIT 1');
- = ->fetch(PDO::FETCH_ASSOC);
+$daily = null;
+try {
+    $stmt = $pdo->query("SELECT id, title, total_questions, duration_min FROM tests WHERE type = 'dpp' OR type = 'daily' ORDER BY created_at DESC LIMIT 1");
+    $daily = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+} catch (Throwable $e) {}
 
-echo json_encode([
+nb_json([
     'stats' => [
-        'total_questions' => ,
-        'total_users' => ,
-        'total_tests' => ,
+        'total_questions' => $totalQuestions,
+        'total_users' => $totalUsers,
+        'total_tests' => $totalTests,
     ],
-    'featured_contests' => ,
-    'daily_challenge' => ,
+    'featured_contests' => $contests,
+    'daily_challenge' => $daily,
 ]);

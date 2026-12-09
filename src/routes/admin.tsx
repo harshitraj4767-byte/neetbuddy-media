@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
+import { RazorpaySettings } from "@/components/admin/razorpay-settings";
 import {
   Users, BarChart3, Settings2, ChevronRight, Loader2, Search,
   Send, Megaphone, MessageSquare, LayoutDashboard, Ticket, Package,
@@ -517,7 +518,6 @@ function AppManagement({ sub }: { sub: SubTab; goBack: () => void }) {
   const [cCode, setCCode] = useState(""); const [cPct, setCPct] = useState("20"); const [cMax, setCMax] = useState("100");
   const [gEmail, setGEmail] = useState(""); const [gDays, setGDays] = useState("365");
   const [batchTitle, setBatchTitle] = useState(""); const [batchPrice, setBatchPrice] = useState("1499"); const [batchTag, setBatchTag] = useState("High Yield NEET Program");
-  const [rzpId, setRzpId] = useState(""); const [rzpSecret, setRzpSecret] = useState("");
   const [lovKey, setLovKey] = useState(""); const [gemKey, setGemKey] = useState("");
   const [dppQty, setDppQty] = useState("10");
   const [maintEnabled, setMaintEnabled] = useState(false); const [maintMsg, setMaintMsg] = useState("");
@@ -556,9 +556,8 @@ function AppManagement({ sub }: { sub: SubTab; goBack: () => void }) {
         })
         .catch(() => {});
     }
-    if (sub === "razorpay" || sub === "ai-keys" || sub === "maintenance" || sub === "battle-settings") {
+    if (sub === "ai-keys" || sub === "maintenance" || sub === "battle-settings") {
       fetch("/api/admin.php?action=get_settings", { credentials: "include" }).then((r) => r.json()).then((d) => {
-        if (d.razorpay) setRzpId(d.razorpay.key_id ?? "");
         if (d.ai) { setLovKey(d.ai.lovable_ai_key ?? ""); setGemKey(d.ai.gemini_api_key ?? ""); }
         if (d.maintenance) { setMaintEnabled(Boolean(d.maintenance.enabled)); setMaintMsg(d.maintenance.message ?? ""); }
         if (d.alert_ticker) { setTickerText(d.alert_ticker.text ?? ""); setTickerLink(d.alert_ticker.link ?? "/dpp"); }
@@ -770,17 +769,7 @@ function AppManagement({ sub }: { sub: SubTab; goBack: () => void }) {
     </Card>
   );
 
-  if (sub === "razorpay") return (
-    <Card className="max-w-xl space-y-3">
-      <div className="font-semibold"><Wallet className="mr-1 inline h-4 w-4 text-primary" /> Razorpay Payment Gateway</div>
-      <Input placeholder="Razorpay Key ID (rzp_live_...)" value={rzpId} onChange={(e) => setRzpId(e.target.value)} />
-      <Input placeholder="Razorpay Key Secret" type="password" value={rzpSecret} onChange={(e) => setRzpSecret(e.target.value)} />
-      <Button disabled={busy} onClick={() => wrap(async () => {
-        const d = await post("save_razorpay", { key_id: rzpId, key_secret: rzpSecret });
-        d.success ? toast.success(d.message) : toast.error(d.error ?? "Failed");
-      })}>Save Gateway Keys</Button>
-    </Card>
-  );
+  if (sub === "razorpay") return <RazorpaySettings />;
 
   if (sub === "ai-keys") return (
     <Card className="max-w-xl space-y-3">

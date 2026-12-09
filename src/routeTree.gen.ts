@@ -81,6 +81,7 @@ import { Route as StudyGroupsIndexRouteImport } from './routes/study-groups.inde
 import { Route as StudyGroupsGroupIdRouteImport } from './routes/study-groups.$groupId'
 import { Route as SubjectsSubjectRouteImport } from './routes/subjects.$subject'
 import { Route as ApiPublicAppVersionRouteImport } from './routes/api/public/app-version'
+import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay-webhook'
 import { Route as BattleMatchIdPlayRouteImport } from './routes/battle.$matchId.play'
 import { Route as BattleMatchIdResultRouteImport } from './routes/battle.$matchId.result'
 import { Route as ContestContestIdJoinRouteImport } from './routes/contest.$contestId.join'
@@ -97,7 +98,6 @@ import { Route as ApiPublicHooksGenerateDailyQuizRouteImport } from './routes/ap
 import { Route as ApiPublicHooksGenerateDiagramDppRouteImport } from './routes/api/public/hooks/generate-diagram-dpp'
 import { Route as ApiPublicHooksVerifyDiagramDppRouteImport } from './routes/api/public/hooks/verify-diagram-dpp'
 import { Route as ApiPublicHooksVerifyReportedQuestionsRouteImport } from './routes/api/public/hooks/verify-reported-questions'
-import { Route as ApiPublicRazorpayOrderRouteImport } from './routes/api/public/razorpay.order'
 import { Route as ApiPublicTelegramLoginRouteImport } from './routes/api/public/telegram/login'
 import { Route as ApiPublicTelegramStudyBotRouteImport } from './routes/api/public/telegram/study-bot'
 import { Route as ApiPublicOptionImageQidIdxRouteImport } from './routes/api/public/option-image.$qid.$idx'
@@ -462,6 +462,12 @@ const ApiPublicAppVersionRoute = ApiPublicAppVersionRouteImport.update({
   path: '/api/public/app-version',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicRazorpayWebhookRoute =
+  ApiPublicRazorpayWebhookRouteImport.update({
+    id: '/api/public/razorpay-webhook',
+    path: '/api/public/razorpay-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const BattleMatchIdPlayRoute = BattleMatchIdPlayRouteImport.update({
   id: '/battle/$matchId/play',
   path: '/battle/$matchId/play',
@@ -550,11 +556,6 @@ const ApiPublicHooksVerifyReportedQuestionsRoute =
     path: '/api/public/hooks/verify-reported-questions',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicRazorpayOrderRoute = ApiPublicRazorpayOrderRouteImport.update({
-  id: '/api/public/razorpay/order',
-  path: '/api/public/razorpay/order',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicTelegramLoginRoute = ApiPublicTelegramLoginRouteImport.update({
   id: '/api/public/telegram/login',
   path: '/api/public/telegram/login',
@@ -646,6 +647,7 @@ export interface FileRoutesByFullPath {
   '/quiz/': typeof QuizIndexRoute
   '/study-groups/': typeof StudyGroupsIndexRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/battle/$matchId/play': typeof BattleMatchIdPlayRoute
   '/battle/$matchId/result': typeof BattleMatchIdResultRoute
   '/contest/$contestId/join': typeof ContestContestIdJoinRoute
@@ -662,7 +664,6 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/generate-diagram-dpp': typeof ApiPublicHooksGenerateDiagramDppRoute
   '/api/public/hooks/verify-diagram-dpp': typeof ApiPublicHooksVerifyDiagramDppRoute
   '/api/public/hooks/verify-reported-questions': typeof ApiPublicHooksVerifyReportedQuestionsRoute
-  '/api/public/razorpay/order': typeof ApiPublicRazorpayOrderRoute
   '/api/public/telegram/login': typeof ApiPublicTelegramLoginRoute
   '/api/public/telegram/study-bot': typeof ApiPublicTelegramStudyBotRoute
   '/api/public/option-image/$qid/$idx': typeof ApiPublicOptionImageQidIdxRoute
@@ -740,6 +741,7 @@ export interface FileRoutesByTo {
   '/quiz': typeof QuizIndexRoute
   '/study-groups': typeof StudyGroupsIndexRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/battle/$matchId/play': typeof BattleMatchIdPlayRoute
   '/battle/$matchId/result': typeof BattleMatchIdResultRoute
   '/contest/$contestId/join': typeof ContestContestIdJoinRoute
@@ -756,7 +758,6 @@ export interface FileRoutesByTo {
   '/api/public/hooks/generate-diagram-dpp': typeof ApiPublicHooksGenerateDiagramDppRoute
   '/api/public/hooks/verify-diagram-dpp': typeof ApiPublicHooksVerifyDiagramDppRoute
   '/api/public/hooks/verify-reported-questions': typeof ApiPublicHooksVerifyReportedQuestionsRoute
-  '/api/public/razorpay/order': typeof ApiPublicRazorpayOrderRoute
   '/api/public/telegram/login': typeof ApiPublicTelegramLoginRoute
   '/api/public/telegram/study-bot': typeof ApiPublicTelegramStudyBotRoute
   '/api/public/option-image/$qid/$idx': typeof ApiPublicOptionImageQidIdxRoute
@@ -835,6 +836,7 @@ export interface FileRoutesById {
   '/quiz/': typeof QuizIndexRoute
   '/study-groups/': typeof StudyGroupsIndexRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/battle/$matchId/play': typeof BattleMatchIdPlayRoute
   '/battle/$matchId/result': typeof BattleMatchIdResultRoute
   '/contest/$contestId/join': typeof ContestContestIdJoinRoute
@@ -851,7 +853,6 @@ export interface FileRoutesById {
   '/api/public/hooks/generate-diagram-dpp': typeof ApiPublicHooksGenerateDiagramDppRoute
   '/api/public/hooks/verify-diagram-dpp': typeof ApiPublicHooksVerifyDiagramDppRoute
   '/api/public/hooks/verify-reported-questions': typeof ApiPublicHooksVerifyReportedQuestionsRoute
-  '/api/public/razorpay/order': typeof ApiPublicRazorpayOrderRoute
   '/api/public/telegram/login': typeof ApiPublicTelegramLoginRoute
   '/api/public/telegram/study-bot': typeof ApiPublicTelegramStudyBotRoute
   '/api/public/option-image/$qid/$idx': typeof ApiPublicOptionImageQidIdxRoute
@@ -931,6 +932,7 @@ export interface FileRouteTypes {
     | '/quiz/'
     | '/study-groups/'
     | '/api/public/app-version'
+    | '/api/public/razorpay-webhook'
     | '/battle/$matchId/play'
     | '/battle/$matchId/result'
     | '/contest/$contestId/join'
@@ -947,7 +949,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/generate-diagram-dpp'
     | '/api/public/hooks/verify-diagram-dpp'
     | '/api/public/hooks/verify-reported-questions'
-    | '/api/public/razorpay/order'
     | '/api/public/telegram/login'
     | '/api/public/telegram/study-bot'
     | '/api/public/option-image/$qid/$idx'
@@ -1025,6 +1026,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/study-groups'
     | '/api/public/app-version'
+    | '/api/public/razorpay-webhook'
     | '/battle/$matchId/play'
     | '/battle/$matchId/result'
     | '/contest/$contestId/join'
@@ -1041,7 +1043,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/generate-diagram-dpp'
     | '/api/public/hooks/verify-diagram-dpp'
     | '/api/public/hooks/verify-reported-questions'
-    | '/api/public/razorpay/order'
     | '/api/public/telegram/login'
     | '/api/public/telegram/study-bot'
     | '/api/public/option-image/$qid/$idx'
@@ -1119,6 +1120,7 @@ export interface FileRouteTypes {
     | '/quiz/'
     | '/study-groups/'
     | '/api/public/app-version'
+    | '/api/public/razorpay-webhook'
     | '/battle/$matchId/play'
     | '/battle/$matchId/result'
     | '/contest/$contestId/join'
@@ -1135,7 +1137,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/generate-diagram-dpp'
     | '/api/public/hooks/verify-diagram-dpp'
     | '/api/public/hooks/verify-reported-questions'
-    | '/api/public/razorpay/order'
     | '/api/public/telegram/login'
     | '/api/public/telegram/study-bot'
     | '/api/public/option-image/$qid/$idx'
@@ -1209,6 +1210,7 @@ export interface RootRouteChildren {
   QuizIndexRoute: typeof QuizIndexRoute
   StudyGroupsIndexRoute: typeof StudyGroupsIndexRoute
   ApiPublicAppVersionRoute: typeof ApiPublicAppVersionRoute
+  ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   BattleMatchIdPlayRoute: typeof BattleMatchIdPlayRoute
   BattleMatchIdResultRoute: typeof BattleMatchIdResultRoute
   ApiPublicCronDailyContestRoute: typeof ApiPublicCronDailyContestRoute
@@ -1222,7 +1224,6 @@ export interface RootRouteChildren {
   ApiPublicHooksGenerateDiagramDppRoute: typeof ApiPublicHooksGenerateDiagramDppRoute
   ApiPublicHooksVerifyDiagramDppRoute: typeof ApiPublicHooksVerifyDiagramDppRoute
   ApiPublicHooksVerifyReportedQuestionsRoute: typeof ApiPublicHooksVerifyReportedQuestionsRoute
-  ApiPublicRazorpayOrderRoute: typeof ApiPublicRazorpayOrderRoute
   ApiPublicTelegramLoginRoute: typeof ApiPublicTelegramLoginRoute
   ApiPublicTelegramStudyBotRoute: typeof ApiPublicTelegramStudyBotRoute
   ApiPublicOptionImageQidIdxRoute: typeof ApiPublicOptionImageQidIdxRoute
@@ -1734,6 +1735,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAppVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/razorpay-webhook': {
+      id: '/api/public/razorpay-webhook'
+      path: '/api/public/razorpay-webhook'
+      fullPath: '/api/public/razorpay-webhook'
+      preLoaderRoute: typeof ApiPublicRazorpayWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/battle/$matchId/play': {
       id: '/battle/$matchId/play'
       path: '/battle/$matchId/play'
@@ -1844,13 +1852,6 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/verify-reported-questions'
       fullPath: '/api/public/hooks/verify-reported-questions'
       preLoaderRoute: typeof ApiPublicHooksVerifyReportedQuestionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/razorpay/order': {
-      id: '/api/public/razorpay/order'
-      path: '/api/public/razorpay/order'
-      fullPath: '/api/public/razorpay/order'
-      preLoaderRoute: typeof ApiPublicRazorpayOrderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/telegram/login': {
@@ -1996,6 +1997,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuizIndexRoute: QuizIndexRoute,
   StudyGroupsIndexRoute: StudyGroupsIndexRoute,
   ApiPublicAppVersionRoute: ApiPublicAppVersionRoute,
+  ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   BattleMatchIdPlayRoute: BattleMatchIdPlayRoute,
   BattleMatchIdResultRoute: BattleMatchIdResultRoute,
   ApiPublicCronDailyContestRoute: ApiPublicCronDailyContestRoute,
@@ -2010,7 +2012,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksVerifyDiagramDppRoute: ApiPublicHooksVerifyDiagramDppRoute,
   ApiPublicHooksVerifyReportedQuestionsRoute:
     ApiPublicHooksVerifyReportedQuestionsRoute,
-  ApiPublicRazorpayOrderRoute: ApiPublicRazorpayOrderRoute,
   ApiPublicTelegramLoginRoute: ApiPublicTelegramLoginRoute,
   ApiPublicTelegramStudyBotRoute: ApiPublicTelegramStudyBotRoute,
   ApiPublicOptionImageQidIdxRoute: ApiPublicOptionImageQidIdxRoute,

@@ -246,36 +246,23 @@ export const adminDeleteCoupon = createServerFn({ method: "POST" })
 
 // ---------- Validate coupon (user) ----------
 export const validateCoupon = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .validator((i) =>
-    z.object({ code: z.string().min(1).max(40), batch_id: z.string().uuid() }).parse(i),
+    z.object({ code: z.string().min(1).max(40), batch_id: z.string().min(1) }).parse(i),
   )
-  .handler(async ({ data, context }) => {
-    const db = await admin();
-    const { data: batch } = await db.from("batches").select("id, discounted_price").eq("id", data.batch_id).maybeSingle();
+  .handler(async ({ data }) => {
+    // Hostinger MySQL — same tables the checkout prices from.
+    const p = await import("@/lib/payments.server");
+    const user = await p.requireUser();
+    const batch = await p.getBatch(data.batch_id);
     if (!batch) throw new Error("Batch not found");
-    const { data: coupon } = await db.from("coupons").select("*").ilike("code", data.code.trim()).maybeSingle();
-    if (!coupon || !coupon.active) throw new Error("Invalid coupon");
-    if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) throw new Error("Coupon expired");
-    if (coupon.max_uses != null && coupon.used_count >= coupon.max_uses) throw new Error("Coupon usage limit reached");
-    if (coupon.batch_id && coupon.batch_id !== batch.id) throw new Error("Coupon not valid for this batch");
-    const { data: already } = await db
-      .from("coupon_redemptions")
-      .select("id")
-      .eq("coupon_id", coupon.id)
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (already) throw new Error("Coupon already used");
-
-    const base = Number(batch.discounted_price);
-    let discount = coupon.kind === "percent" ? (base * Number(coupon.value)) / 100 : Number(coupon.value);
-    discount = Math.min(discount, base);
-    const final = Math.max(0, Math.round((base - discount) * 100) / 100);
+    const coupon = await p.findValidCoupon(data.code, { userId: user.id, program: "batch", batchId: batch.id });
+    const base = Number(batch.discounted_price ?? batch.price);
+    const { finalAmount, discount } = p.applyCoupon(base, coupon);
     return {
       coupon_id: coupon.id as string,
       code: coupon.code as string,
       discount_amount: discount,
-      final_amount: final,
+      final_amount: finalAmount,
     };
   });
 

@@ -1,121 +1,50 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import crypto from "node:crypto";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
- * Razorpay integration for batch purchases.
- *
- * Env:
- *  - RAZORPAY_KEY_ID
- *  - RAZORPAY_KEY_SECRET
+ * Razorpay checkout for batch purchases (Hostinger MySQL).
+ * Keys: Admin → App Management → Razorpay Gateway (falls back to
+ * RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET env vars).
  */
 
-function creds() {
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keyId || !keySecret) throw new Error("Payments are not configured (Razorpay keys missing).");
-  return { keyId, keySecret };
-}
-
-async function admin() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin as any;
-}
-
 const CreateSchema = z.object({
-  amount: z.number().positive(),           // rupees
-  purpose: z.string().default("batch"),
-  batch_id: z.string().uuid(),
+  amount: z.number().optional(), // what the page shows (₹); checked, never trusted
+  purpose: z.string().optional(),
+  batch_id: z.string().min(1),
   coupon_code: z.string().optional().nullable(),
 });
 
 export const createRazorpayOrder = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .validator((d) => CreateSchema.parse(d))
-  .handler(async ({ data, context }) => {
-    const { keyId, keySecret } = creds();
-    const db = await admin();
+  .handler(async ({ data }) => {
+    const p = await import("@/lib/payments.server");
+    const user = await p.requireUser();
+    const batch = await p.getBatch(data.batch_id);
+    if (!batch) throw new Error("Batch not found");
+    if (!Number(batch.active)) throw new Error("Batch is not available");
 
-    // Look up the batch + validate amount matches the price (server-authoritative).
-    const { data: batch, error: bErr } = await db
-      .from("batches")
-      .select("id, title, price, discounted_price, active")
-      .eq("id", data.batch_id)
-      .maybeSingle();
-    if (bErr || !batch) throw new Error("Batch not found");
-    if (!batch.active) throw new Error("Batch is not available");
+    const mrp = Number(batch.price);
+    const base = Number(batch.discounted_price ?? batch.price);
+    const coupon = data.coupon_code
+      ? await p.findValidCoupon(data.coupon_code, { userId: user.id, program: "batch", batchId: batch.id })
+      : null;
+    const { finalAmount } = p.applyCoupon(base, coupon);
 
-    let mrp = Number(batch.price);
-    let finalAmount = Number(batch.discounted_price);
-    let couponId: string | null = null;
-    let discount = mrp - finalAmount;
-
-    if (data.coupon_code) {
-      const { data: coupon } = await db
-        .from("coupons").select("*")
-        .ilike("code", data.coupon_code.trim())
-        .maybeSingle();
-      if (coupon && coupon.active) {
-        const base = Number(batch.discounted_price);
-        let d = coupon.kind === "percent" ? (base * Number(coupon.value)) / 100 : Number(coupon.value);
-        d = Math.min(d, base);
-        finalAmount = Math.max(0, Math.round((base - d) * 100) / 100);
-        couponId = coupon.id;
-        discount = mrp - finalAmount;
-      }
+    if (data.amount != null && Math.abs(finalAmount - Number(data.amount)) > 1) {
+      throw new Error("The price changed — please reopen the order summary.");
     }
 
-    // Trust the coupon-adjusted final amount, but ensure the client's amount is not way off (± ₹1).
-    if (Math.abs(finalAmount - Number(data.amount)) > 1) {
-      throw new Error("Amount mismatch — please retry.");
-    }
-
-    const amountPaise = Math.round(finalAmount * 100);
-    if (amountPaise < 100) throw new Error("Amount too small");
-
-    // Create Razorpay order
-    const orderRes = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64"),
-      },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency: "INR",
-        receipt: `bp_${Date.now()}`,
-        notes: { user_id: context.userId, batch_id: batch.id, purpose: data.purpose },
-      }),
+    return p.createPaymentOrder({
+      userId: user.id,
+      kind: "batch",
+      itemId: batch.id,
+      itemTitle: batch.title,
+      durationDays: Number(batch.duration_days) || 365,
+      mrp,
+      discount: Math.round((mrp - finalAmount) * 100) / 100,
+      amountRupees: finalAmount,
+      couponId: coupon?.id ?? null,
     });
-    const orderJson: any = await orderRes.json();
-    if (!orderRes.ok) throw new Error(orderJson?.error?.description ?? "Razorpay order failed");
-
-    // Record pending purchase
-    const { error: rpcErr } = await db.rpc("create_batch_purchase", {
-      _batch_id: batch.id,
-      _amount: finalAmount,
-      _coupon_id: couponId,
-      _mrp: mrp,
-      _discount: discount,
-      _razorpay_order_id: orderJson.id,
-    });
-    if (rpcErr) {
-      // Fallback direct insert
-      await db.from("batch_purchases").insert({
-        user_id: context.userId,
-        batch_id: batch.id,
-        amount_paid: finalAmount, mrp, discount_amount: discount,
-        coupon_id: couponId, status: "pending", razorpay_order_id: orderJson.id,
-      });
-    }
-
-    return {
-      orderId: orderJson.id as string,
-      keyId,
-      amount: amountPaise,
-      currency: "INR",
-    };
   });
 
 const VerifySchema = z.object({
@@ -124,23 +53,31 @@ const VerifySchema = z.object({
   razorpay_signature: z.string().min(3),
 });
 
+/** Called from the Checkout success handler. Works for batches and mentorship. */
 export const verifyRazorpayPayment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .validator((d) => VerifySchema.parse(d))
   .handler(async ({ data }) => {
-    const { keySecret } = creds();
-    const expected = crypto
-      .createHmac("sha256", keySecret)
-      .update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`)
-      .digest("hex");
-    if (expected !== data.razorpay_signature) {
-      throw new Error("Invalid payment signature");
+    const p = await import("@/lib/payments.server");
+    const user = await p.requireUser();
+    const ok = await p.verifyCheckoutSignature(data.razorpay_order_id, data.razorpay_payment_id, data.razorpay_signature);
+    if (!ok) throw new Error("Invalid payment signature");
+    const res = await p.fulfilPaymentOrder(data.razorpay_order_id);
+    if (res.status === "unknown") throw new Error("Order not found");
+    if (res.status !== "paid") {
+      throw new Error("Payment received but not confirmed yet. Access unlocks automatically within a few minutes.");
     }
-    const db = await admin();
-    const { data: purchaseId, error } = await db.rpc("activate_batch_purchase", {
-      _razorpay_order_id: data.razorpay_order_id,
-      _razorpay_payment_id: data.razorpay_payment_id,
-    });
-    if (error) throw new Error(error.message);
-    return { ok: true, purchase_id: purchaseId as string };
+    void user;
+    return { ok: true, expires_at: res.expires_at ?? null };
   });
+
+/** Re-check the signed-in student's unpaid orders (closed checkout, UPI app hand-off). */
+export const confirmMyPendingPayments = createServerFn({ method: "POST" }).handler(async () => {
+  const p = await import("@/lib/payments.server");
+  const user = await p.currentUser();
+  if (!user) return { activated: 0 };
+  try {
+    return await p.confirmPendingForUser(user.id);
+  } catch {
+    return { activated: 0 };
+  }
+});
