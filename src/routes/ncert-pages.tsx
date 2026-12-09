@@ -424,40 +424,6 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
             />
           </div>
         </div>
-        {/* page strip */}
-        {chapter && (
-          <div className="mx-auto flex max-w-[1500px] gap-1.5 overflow-x-auto px-3 py-2 [scrollbar-width:thin] sm:px-5">
-            {chapter.secs.map((s, i) => {
-              const d = s.qs.filter((x) => p.attempts[x.id] !== undefined).length;
-              const full = d > 0 && d === s.qs.length;
-              const active = i === pageIndex;
-              return (
-                <button
-                  key={s.pg}
-                  type="button"
-                  onClick={() => goPage(i)}
-                  aria-current={active}
-                  className={cn(
-                    "relative shrink-0 overflow-hidden rounded-lg border px-3 py-1 text-xs font-semibold tabular-nums transition",
-                    active
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : full
-                        ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                        : "border-border bg-card text-foreground hover:border-primary/40",
-                  )}
-                >
-                  p.{s.pg}
-                  {!active && d > 0 && !full && (
-                    <span
-                      className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-500"
-                      style={{ width: `${(d / s.qs.length) * 100}%` }}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
         {/* mobile tabs */}
         {chapter && (
           <div className="flex border-t lg:hidden">
@@ -497,11 +463,11 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
       {chapter && page && (
         <main
           style={{ ["--pp-h" as string]: `${headerH + 64}px` }}
-          className="mx-auto grid w-full max-w-[1500px] flex-1 gap-5 px-3 pb-28 pt-4 sm:px-5 lg:h-[calc(100dvh-var(--pp-h))] lg:grid-cols-2 lg:overflow-hidden lg:pb-3"
+          className="mx-auto grid w-full max-w-[1500px] flex-1 gap-5 px-3 pb-28 pt-4 sm:px-5 lg:h-[calc(100dvh-var(--pp-h))] lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:pb-3"
         >
           {/* NCERT page */}
           <section className={cn("min-w-0 lg:block lg:h-full lg:min-h-0 lg:overflow-hidden", mobileTab === "page" ? "block" : "hidden")}>
-            <div className="lg:h-full">
+            <div className="lg:h-full lg:min-h-0">
               <NcertPageView
                 chapter={chapter}
                 pg={highlight?.box.p ?? page.pg}
@@ -706,7 +672,7 @@ function NcertPageView({
   }, [highlight, src]);
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-soft lg:h-full">
+    <div className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-soft lg:h-full lg:min-h-0">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs font-semibold">
         <BookOpen className="h-4 w-4 text-primary" />
         <span>{view === "scan" ? `NCERT page ${pg}` : "NCERT chapter text"}</span>
