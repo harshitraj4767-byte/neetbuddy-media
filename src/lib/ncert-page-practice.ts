@@ -83,10 +83,17 @@ export async function getPPChapter(id: string): Promise<PPChapter> {
 
 /* ------------------------------ images ------------------------------ */
 
+/**
+ * NCERT page scans are served from the jsDelivr CDN, out of the `media` branch
+ * of harshitraj4767-byte/neetbuddy-media (kept out of the app code repo and
+ * untouched by the main-branch sync).
+ */
+const NCERT_PAGES_CDN = "https://cdn.jsdelivr.net/gh/harshitraj4767-byte/neetbuddy-media@media";
+
 /** NCERT page scan for a book page number, e.g. ncert/pages/kebo101-p03.jpg. */
 export function pageImageUrl(ch: Pick<PPChapterMeta, "file" | "off">, pg: number): string {
   const n = String(Math.max(pg - (ch.off ?? 0), 1)).padStart(2, "0");
-  return mediaAsset(`ncert/pages/${ch.file}-p${n}.jpg`);
+  return `${NCERT_PAGES_CDN}/ncert/pages/${ch.file}-p${n}.jpg`;
 }
 
 /** Diagram image used by a question, e.g. ncert/fig/c1-fig1-1.jpg. */

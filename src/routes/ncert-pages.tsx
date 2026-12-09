@@ -6,8 +6,10 @@ import {
   Bookmark,
   BookmarkCheck,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   FileText,
   ImageOff,
   Loader2,
@@ -272,6 +274,9 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [highlight, setHighlight] = useState<{ box: SourceBox; wrong: boolean } | null>(null);
   const [mobileTab, setMobileTab] = useState<"qs" | "page">("qs");
+  // Collapsible questions (like NCERT Key Points): first question open by default.
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const toggleQ = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
   // The header is fixed (body overflow rules break position: sticky), so a
   // spacer of the same height keeps content from sliding under it.
   const headerRef = useRef<HTMLElement>(null);
@@ -290,9 +295,12 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
   useEffect(() => {
     setHighlight(null);
     setFilter("all");
+    const first = chapter?.secs[pageIndex]?.qs[0];
+    setExpanded(first ? { [first.id]: true } : {});
     window.scrollTo({ top: 0 });
     listRef.current?.scrollTo({ top: 0 });
-  }, [pageIndex, chapterId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageIndex, chapterId, !!chapter]);
 
   const goPage = (i: number) => {
     if (!chapter) return;
@@ -489,11 +497,11 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
       {chapter && page && (
         <main
           style={{ ["--pp-h" as string]: `${headerH + 64}px` }}
-          className="mx-auto grid w-full max-w-[1500px] flex-1 gap-5 px-3 pb-28 pt-4 sm:px-5 lg:h-[calc(100dvh-var(--pp-h))] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:overflow-hidden lg:pb-3"
+          className="mx-auto grid w-full max-w-[1500px] flex-1 gap-5 px-3 pb-28 pt-4 sm:px-5 lg:h-[calc(100dvh-var(--pp-h))] lg:grid-cols-2 lg:overflow-hidden lg:pb-3"
         >
           {/* NCERT page */}
-          <section className={cn("lg:block lg:h-full lg:overflow-y-auto", mobileTab === "page" ? "block" : "hidden")}>
-            <div>
+          <section className={cn("min-w-0 lg:block lg:h-full lg:min-h-0 lg:overflow-hidden", mobileTab === "page" ? "block" : "hidden")}>
+            <div className="lg:h-full">
               <NcertPageView
                 chapter={chapter}
                 pg={highlight?.box.p ?? page.pg}
@@ -509,7 +517,7 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
           {/* questions */}
           <section
             ref={listRef}
-            className={cn("min-w-0 lg:block lg:h-full lg:overflow-y-auto lg:pr-1", mobileTab === "qs" ? "block" : "hidden")}
+            className={cn("min-w-0 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1", mobileTab === "qs" ? "block" : "hidden")}
           >
             <div className="mb-3">
               <div className="text-xs font-semibold uppercase tracking-wider text-primary">NCERT page {page.pg}</div>
@@ -545,13 +553,29 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
                 ))}
             </div>
 
+            {visible.length > 0 && (
+              <div className="mb-3 flex items-center justify-end gap-2 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setExpanded(Object.fromEntries(visible.map((x) => [x.id, true])))}
+                  className="text-primary hover:underline"
+                >
+                  Expand all
+                </button>
+                <span className="text-muted-foreground">·</span>
+                <button type="button" onClick={() => setExpanded({})} className="text-muted-foreground hover:underline">
+                  Collapse all
+                </button>
+              </div>
+            )}
+
             {visible.length === 0 && (
               <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
                 Nothing here for this filter.
               </p>
             )}
 
-            <ol className="space-y-4">
+            <ol className="space-y-3">
               {visible.map((x) => (
                 <QuestionCard
                   key={x.id}
@@ -562,6 +586,8 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
                   onPick={(j) => answer(x, j)}
                   onBookmark={() => toggleBm(x)}
                   onSource={() => showSource(x)}
+                  open={!!expanded[x.id]}
+                  onToggle={() => toggleQ(x.id)}
                 />
               ))}
             </ol>
@@ -666,15 +692,22 @@ function NcertPageView({
     if (!el || !img) return;
     const go = () => {
       const top = highlight?.box.b[0] ? highlight.box.b[0][1] * img.clientHeight : 0;
-      el.scrollTop = Math.max(0, top - el.clientHeight * 0.3);
+      if (el.scrollHeight > el.clientHeight + 1) {
+        // Desktop: the page pane has its own scroll.
+        el.scrollTop = Math.max(0, top - el.clientHeight * 0.3);
+      } else if (highlight) {
+        // Mobile: the page scrolls freely with the window.
+        const y = img.getBoundingClientRect().top + window.scrollY + top - window.innerHeight * 0.35;
+        window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+      }
     };
     if (img.complete) go();
     else img.onload = go;
   }, [highlight, src]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
-      <div className="flex items-center gap-2 border-b px-3 py-2 text-xs font-semibold">
+    <div className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-soft lg:h-full">
+      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs font-semibold">
         <BookOpen className="h-4 w-4 text-primary" />
         <span>{view === "scan" ? `NCERT page ${pg}` : "NCERT chapter text"}</span>
         <div className="ml-auto flex rounded-lg bg-muted p-0.5">
@@ -706,7 +739,7 @@ function NcertPageView({
       {highlight && (
         <div
           className={cn(
-            "flex items-center gap-2 px-3 py-2 text-xs font-semibold",
+            "flex shrink-0 items-center gap-2 px-3 py-2 text-xs font-semibold",
             highlight.wrong
               ? "bg-destructive/10 text-destructive"
               : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
@@ -722,7 +755,7 @@ function NcertPageView({
           </button>
         </div>
       )}
-      <div ref={scroller} className="max-h-[70vh] overflow-auto bg-muted/30 lg:max-h-[calc(100dvh-var(--pp-h)-6rem)]">
+      <div ref={scroller} className="bg-muted/30 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
         {failed ? (
           <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-sm text-muted-foreground">
             <ImageOff className="h-8 w-8" />
@@ -833,7 +866,8 @@ function ChapterText({ chapterId, topic, position }: { chapterId: string; topic:
     if (!el || target < 0) return;
     const node = el.querySelector<HTMLElement>(`[data-blk="${target}"]`);
     if (!node) return;
-    el.scrollTop = Math.max(0, node.offsetTop - 12);
+    if (el.scrollHeight > el.clientHeight + 1) el.scrollTop = Math.max(0, node.offsetTop - 12);
+    else window.scrollTo({ top: Math.max(0, node.getBoundingClientRect().top + window.scrollY - 160) });
     node.classList.add("ring-2", "ring-primary/40", "rounded-lg");
     const t = setTimeout(() => node.classList.remove("ring-2", "ring-primary/40", "rounded-lg"), 2200);
     return () => clearTimeout(t);
@@ -854,7 +888,7 @@ function ChapterText({ chapterId, topic, position }: { chapterId: string; topic:
   return (
     <div
       ref={box}
-      className="relative max-h-[70vh] overflow-auto bg-background px-4 py-3 lg:max-h-[calc(100dvh-var(--pp-h)-6rem)]"
+      className="relative bg-background px-4 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
     >
       {!slug || q.isError || (q.isFetched && !q.data) ? (
         <p className="py-16 text-center text-sm text-muted-foreground">The chapter text isn't available right now.</p>
@@ -956,6 +990,8 @@ function QuestionCard({
   onPick,
   onBookmark,
   onSource,
+  open,
+  onToggle,
 }: {
   n: number;
   x: PPQuestion;
@@ -964,6 +1000,8 @@ function QuestionCard({
   onPick: (j: number) => void;
   onBookmark: () => void;
   onSource: () => void;
+  open: boolean;
+  onToggle: () => void;
 }) {
   const done = picked !== undefined;
   const right = done && picked === x.a;
@@ -972,11 +1010,17 @@ function QuestionCard({
   return (
     <li
       className={cn(
-        "rounded-2xl border bg-card p-4 shadow-soft transition",
-        done && (right ? "border-emerald-500/50" : "border-destructive/50"),
+        "overflow-hidden rounded-2xl border bg-card shadow-soft transition",
+        done ? (right ? "border-emerald-500/50" : "border-destructive/50") : open && "border-primary/40 ring-1 ring-primary/20",
       )}
     >
-      <div className="mb-2 flex items-center gap-2">
+      <div className={cn("flex items-center gap-2 px-4 py-3", open && "pb-2")}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
         <span className="text-sm font-extrabold text-muted-foreground">Q{n}</span>
         <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
           {x.k}
@@ -986,6 +1030,18 @@ function QuestionCard({
             PYQ · {x.pyq}
           </span>
         )}
+        {done && (
+          <span
+            className={cn(
+              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold",
+              right ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-destructive/10 text-destructive",
+            )}
+          >
+            {right ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+            {right ? "Correct" : "Wrong"}
+          </span>
+        )}
+        </button>
         <button
           type="button"
           onClick={onBookmark}
@@ -997,8 +1053,26 @@ function QuestionCard({
         >
           {bookmarked ? <BookmarkCheck className="h-4.5 w-4.5" /> : <Bookmark className="h-4.5 w-4.5" />}
         </button>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={open ? "Collapse question" : "Expand question"}
+          className="rounded-full p-1.5 text-muted-foreground transition hover:bg-secondary"
+        >
+          {open ? <ChevronUp className="h-4 w-4 text-primary" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
       </div>
 
+      {!open ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          className="pp-q rich-html line-clamp-2 block w-full px-4 pb-3 text-left text-sm leading-relaxed text-muted-foreground"
+        >
+          <SafeRichText>{x.q}</SafeRichText>
+        </button>
+      ) : (
+      <div className="px-4 pb-4">
       <div className="pp-q rich-html text-[15.5px] leading-relaxed">
         <SafeRichText>{x.q}</SafeRichText>
       </div>
@@ -1079,6 +1153,8 @@ function QuestionCard({
             </button>
           )}
         </div>
+      )}
+      </div>
       )}
     </li>
   );
