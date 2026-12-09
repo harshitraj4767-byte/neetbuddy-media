@@ -3,10 +3,12 @@
 // Content comes from /api/ncert-pages.php (Hostinger MySQL, ncert_pp_* tables)
 // and falls back to the static JSON shipped in /api/ncert-pages/ so the
 // feature keeps working even if the PHP API is down.
-// Images are read from the neetbuddy-media repo:
+// Images are read from the upstream neetbuddy-media repo
+// (harshitraj4767-byte/neetbuddy-media, where they were uploaded):
 //   ncert/pages/<file>-pNN.jpg  — NCERT page scans
 //   ncert/fig/<name>.jpg        — diagram questions
-import { mediaAsset } from "@/lib/media-assets";
+const NCERT_MEDIA_BASE = "https://raw.githubusercontent.com/harshitraj4767-byte/neetbuddy-media/main";
+const mediaAsset = (path: string) => `${NCERT_MEDIA_BASE}/${path.replace(/^\/+/, "")}`;
 
 const API = "/api/ncert-pages.php";
 const STATIC = "/api/ncert-pages";
