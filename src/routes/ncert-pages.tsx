@@ -13,6 +13,7 @@ import {
   Loader2,
   MapPin,
   RotateCcw,
+  ScanLine,
   X,
 } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
@@ -21,6 +22,7 @@ import { SafeRichText } from "@/components/safe-rich-text";
 import { useAuth } from "@/hooks/use-auth";
 import { publicMediaAsset } from "@/lib/media-assets";
 import { cn } from "@/lib/utils";
+import { getBookChapter, resolveBookImage, runImageSrc, runsOf, type BookBlock } from "@/lib/ncert-book";
 import {
   chapterOf,
   figureUrl,
@@ -37,6 +39,7 @@ import {
   type PPProgress,
   type PPQuestion,
   type SourceBox,
+  bookSlugFor,
 } from "@/lib/ncert-page-practice";
 
 export const Route = createFileRoute("/ncert-pages")({
@@ -495,6 +498,8 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
                 chapter={chapter}
                 pg={highlight?.box.p ?? page.pg}
                 sectionPg={page.pg}
+                topic={page.title}
+                position={pageIndex / Math.max(1, chapter.secs.length - 1)}
                 highlight={highlight}
                 onClear={() => setHighlight(null)}
               />
@@ -629,12 +634,16 @@ function NcertPageView({
   chapter,
   pg,
   sectionPg,
+  topic,
+  position,
   highlight,
   onClear,
 }: {
   chapter: PPChapter;
   pg: number;
   sectionPg: number;
+  topic: string;
+  position: number;
   highlight: { box: SourceBox; wrong: boolean } | null;
   onClear: () => void;
 }) {
@@ -642,8 +651,13 @@ function NcertPageView({
   const [failed, setFailed] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
+  const [view, setView] = useState<"scan" | "text">("scan");
 
   useEffect(() => setFailed(false), [src]);
+  // Answering a question always shows the source line on the scan.
+  useEffect(() => {
+    if (highlight) setView("scan");
+  }, [highlight]);
 
   // Scroll the highlighted line into view.
   useEffect(() => {
@@ -662,13 +676,33 @@ function NcertPageView({
     <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
       <div className="flex items-center gap-2 border-b px-3 py-2 text-xs font-semibold">
         <BookOpen className="h-4 w-4 text-primary" />
-        <span>NCERT page {pg}</span>
-        {chapter.pdf && (
-          <a href={chapter.pdf} target="_blank" rel="noreferrer" className="ml-auto text-primary hover:underline">
-            Open PDF
-          </a>
-        )}
+        <span>{view === "scan" ? `NCERT page ${pg}` : "NCERT chapter text"}</span>
+        <div className="ml-auto flex rounded-lg bg-muted p-0.5">
+          {(
+            [
+              ["scan", "Page", ScanLine],
+              ["text", "Chapter text", FileText],
+            ] as const
+          ).map(([v, label, Icon]) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setView(v)}
+              className={cn(
+                "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
+                view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
+      {view === "text" ? (
+        <ChapterText chapterId={chapter.id} topic={topic} position={position} />
+      ) : (
+      <>
       {highlight && (
         <div
           className={cn(
@@ -693,11 +727,9 @@ function NcertPageView({
           <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-sm text-muted-foreground">
             <ImageOff className="h-8 w-8" />
             <p>The scan for this page isn't available yet.</p>
-            {chapter.pdf && (
-              <a href={chapter.pdf} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
-                Read it in the NCERT PDF
-              </a>
-            )}
+            <button type="button" onClick={() => setView("text")} className="font-semibold text-primary hover:underline">
+              Read the chapter text instead
+            </button>
           </div>
         ) : (
           <div className="relative">
@@ -730,7 +762,185 @@ function NcertPageView({
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* chapter text (from the NCERT section's book data)                   */
+/* ------------------------------------------------------------------ */
+
+function cleanBookText(s: string): string {
+  return s
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([,.;:!?)\]])/g, "$1")
+    .replace(/([(\[])\s+/g, "$1");
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+const STOP = new Set(
+  "about after also among and are because been being between both but can could does each from have into more most only other over same such than that their them then there these they this those through very what when where which while with would your chapter opening rules unit opener scientist scientists introduction figs".split(" "),
+);
+
+/**
+ * Block in the chapter text that best matches this page's topic line, so the
+ * text opens near where the scanned page is. Section numbers differ between
+ * the two NCERT editions, so topic keywords are matched instead, weighted
+ * towards the block at the same relative position in the chapter.
+ */
+function findTopicBlock(blocks: BookBlock[], topic: string, position: number): number {
+  const words = Array.from(
+    new Set(norm(topic.replace(/\b\d+(\.\d+)*\b/g, " ")).split(" ").filter((w) => w.length > 3 && !STOP.has(w))),
+  );
+  const n = blocks.length || 1;
+  let best = -1;
+  let bestScore = 0;
+  blocks.forEach((b, i) => {
+    const raw = b.type === "heading" ? b.text ?? "" : runsOf(b).map((r) => r.s ?? "").join(" ");
+    if (!raw.trim()) return;
+    const t = norm(raw);
+    let hits = 0;
+    for (const w of words) if (t.includes(w)) hits += b.type === "heading" ? 2 : 1;
+    if (!hits) return;
+    const score = hits - 3 * Math.abs(i / n - position);
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return best;
+}
+
+function ChapterText({ chapterId, topic, position }: { chapterId: string; topic: string; position: number }) {
+  const navigate = useNavigate();
+  const slug = bookSlugFor(chapterId);
+  const q = useQuery({
+    queryKey: ["ncert-book", "chapter", slug],
+    queryFn: () => getBookChapter(slug!),
+    enabled: !!slug,
+    staleTime: 1000 * 60 * 30,
+  });
+  const box = useRef<HTMLDivElement>(null);
+  const blocks = q.data?.blocks ?? [];
+  const target = useMemo(() => findTopicBlock(blocks, topic, position), [blocks, topic, position]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el || target < 0) return;
+    const node = el.querySelector<HTMLElement>(`[data-blk="${target}"]`);
+    if (!node) return;
+    el.scrollTop = Math.max(0, node.offsetTop - 12);
+    node.classList.add("ring-2", "ring-primary/40", "rounded-lg");
+    const t = setTimeout(() => node.classList.remove("ring-2", "ring-primary/40", "rounded-lg"), 2200);
+    return () => clearTimeout(t);
+  }, [target, q.data]);
+
+  const practise = (ids: number[], blockId: number) =>
+    navigate({
+      to: "/ncert-practice",
+      search: {
+        ids: ids.join(","),
+        slug: slug ?? undefined,
+        block: blockId,
+        subject: q.data?.chapter.subject,
+        title: q.data?.chapter.title,
+      } as never,
+    });
+
+  return (
+    <div
+      ref={box}
+      className="relative max-h-[70vh] overflow-auto bg-background px-4 py-3 lg:max-h-[calc(100dvh-var(--pp-h)-6rem)]"
+    >
+      {!slug || q.isError || (q.isFetched && !q.data) ? (
+        <p className="py-16 text-center text-sm text-muted-foreground">The chapter text isn't available right now.</p>
+      ) : q.isLoading ? (
+        <div className="flex justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        blocks.map((b, i) => <BookBlockView key={b.id} block={b} idx={i} onPyq={(ids) => practise(ids, b.id)} />)
+      )}
+    </div>
+  );
+}
+
+function BookBlockView({ block, idx, onPyq }: { block: BookBlock; idx: number; onPyq: (ids: number[]) => void }) {
+  if (block.type === "heading") {
+    const lvl = block.level ?? 2;
+    return (
+      <h3
+        data-blk={idx}
+        className={cn(
+          "whitespace-pre-line font-bold tracking-tight",
+          lvl <= 2 ? "mt-6 text-lg" : "mt-4 text-[15px]",
+        )}
+      >
+        {cleanBookText(block.text ?? "")}
+      </h3>
+    );
+  }
+  if (block.type === "image") {
+    const src = resolveBookImage(block.image_url);
+    return src ? <BookFigure data-blk={idx} src={src} caption={block.text ?? undefined} /> : null;
+  }
+  const runs = runsOf(block);
+  const figs = runs.filter((r) => r.t === "img" && runImageSrc(r));
+  const text = runs.filter((r) => r.t !== "img");
+  const pyq = block.pyq_ids ?? [];
+  const markAll = pyq.length > 0 && !text.some((r) => r.t === "hl" && (r.s ?? "").trim());
+  if (!text.some((r) => (r.s ?? "").trim()) && !figs.length) return null;
+  return (
+    <div data-blk={idx} className="my-2">
+      {pyq.length > 0 && (
+        <button
+          type="button"
+          onClick={() => onPyq(pyq)}
+          className="mb-1 inline-flex items-center rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300"
+        >
+          Practise {pyq.length} PYQ{pyq.length > 1 ? "s" : ""} from this line
+        </button>
+      )}
+      <p className="whitespace-pre-line text-[14.5px] leading-[1.8]">
+        {text.map((r, i) => {
+          if (r.t === "br") return <br key={i} />;
+          const s = cleanBookText(r.s ?? "");
+          if (!s) return null;
+          return r.t === "hl" || markAll ? (
+            <mark key={i} className="rounded-[3px] bg-yellow-300/70 px-0.5 text-foreground dark:bg-yellow-400/30">
+              {s}
+            </mark>
+          ) : (
+            <span key={i}>{s}</span>
+          );
+        })}
+      </p>
+      {figs.map((r, i) => {
+        const src = runImageSrc(r);
+        return src ? <BookFigure key={i} src={src} /> : null;
+      })}
+    </div>
+  );
+}
+
+function BookFigure({ src, caption, ...rest }: { src: string; caption?: string; "data-blk"?: number }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <figure {...rest} className="my-3 flex flex-col items-center">
+      <img
+        src={src}
+        alt={caption ?? "NCERT diagram"}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="max-h-[45vh] w-auto max-w-full rounded-lg border bg-white object-contain"
+      />
+      {caption && <figcaption className="mt-1 text-center text-xs italic text-muted-foreground">{cleanBookText(caption)}</figcaption>}
+    </figure>
   );
 }
 

@@ -169,3 +169,49 @@ export function syncReset(signedIn: boolean, chapterId: string) {
 export function chapterOf(questionId: string): string {
   return questionId.split(":")[0] ?? "";
 }
+
+/* --------------------------- chapter text --------------------------- */
+
+/**
+ * Chapter ids → slug of the same chapter in the NCERT section's book text
+ * (Highlighted NCERT, /api/ncert.php?action=book_chapter). Explicit because a
+ * few titles differ between the two sources.
+ */
+const BOOK_SLUGS: Record<string, string> = {
+  "c11-1": "biology-the-living-world",
+  "c11-2": "biology-biological-classification",
+  "c11-3": "biology-plant-kingdom",
+  "c11-4": "biology-animal-kingdom",
+  "c11-5": "biology-morphology-of-flowering-plants",
+  "c11-6": "biology-anatomy-of-flowering-plants",
+  "c11-7": "biology-structural-organisation-in-animals",
+  "c11-8": "biology-cell-the-unit-of-life",
+  "c11-9": "biology-biomolecules",
+  "c11-10": "biology-cell-cycle-and-cell-division",
+  "c11-11": "biology-photosynthesis-in-higher-plants",
+  "c11-12": "biology-respiration-in-plants",
+  "c11-13": "biology-plant-growth-and-development",
+  "c11-14": "biology-breathing-and-exchange-of-gases",
+  "c11-15": "biology-body-fluids-and-circulation",
+  "c11-16": "biology-excretory-products-and-its-elimination",
+  "c11-17": "biology-locomotion-and-movement",
+  "c11-18": "biology-neural-control-and-coordination",
+  "c11-19": "biology-chemical-coordination-and-integration",
+  "c12-1": "biology-sexual-reproduction-in-flowering-plants",
+  "c12-2": "biology-human-reproduction",
+  "c12-3": "biology-reproductive-health",
+  "c12-4": "biology-principles-of-inheritance-and-variation",
+  "c12-5": "biology-molecular-basis-of-inheritance",
+  "c12-6": "biology-evolution",
+  "c12-7": "biology-human-health-and-disease",
+  "c12-8": "biology-microbes-in-human-welfare",
+  "c12-9": "biology-biotechnology-principles-and-processes",
+  "c12-10": "biology-biotechnology-applications",
+  "c12-11": "biology-organisms-and-population",
+  "c12-12": "biology-ecosystem",
+  "c12-13": "biology-biodiversity",
+};
+
+export function bookSlugFor(chapterId: string): string | null {
+  return BOOK_SLUGS[chapterId] ?? null;
+}
