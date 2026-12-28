@@ -94,7 +94,7 @@ function pp_user_id(): ?string
 
 function pp_valid_chapter(string $id): bool
 {
-    return (bool) preg_match('/^c1[12]-\d{1,2}$/', $id);
+    return (bool) preg_match('/^ch?1[12]-\d{1,2}$/', $id);
 }
 
 $pdo = nb_db_try();
@@ -119,7 +119,8 @@ switch ($action) {
         if (!pp_valid_chapter($id)) {
             nb_fail('Unknown chapter', 404);
         }
-        if (pp_db_has_content($pdo)) {
+        // Chemistry ids (ch11-N, ch12-N) are static JSON only.
+        if (strpos($id, 'ch') !== 0 && pp_db_has_content($pdo)) {
             $c = $pdo->prepare('SELECT * FROM ncert_pp_chapters WHERE id = ? LIMIT 1');
             $c->execute([$id]);
             $ch = $c->fetch();
