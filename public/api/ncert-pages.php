@@ -217,7 +217,7 @@ switch ($action) {
                 nb_json(['success' => true]);
             }
             $qid = (string) ($in['question_id'] ?? '');
-            if (!preg_match('/^c1[12]-\d{1,2}:[a-z0-9]+:\d+$/', $qid)) {
+            if (!preg_match('/^ch?1[12]-\d{1,2}:[a-z0-9]+:\d+$/', $qid)) {
                 nb_fail('Invalid question_id', 400);
             }
             if ($action === 'answer') {
