@@ -1,4 +1,4 @@
-// NCERT Page Practice — page-wise NCERT Biology questions.
+// NCERT Page Practice — page-wise NCERT Biology and Chemistry questions.
 //
 // Content comes from /api/ncert-pages.php (Hostinger MySQL, ncert_pp_* tables)
 // and falls back to the static JSON shipped in /api/ncert-pages/ so the
@@ -31,8 +31,12 @@ export type PPQuestion = {
 
 export type PPPage = { pg: number; title: string; desc: string; qs: PPQuestion[] };
 
+export type PPSubject = "biology" | "chemistry";
+
 export type PPChapterMeta = {
   id: string;
+  /** Missing on older Biology entries, which count as biology. */
+  subject?: PPSubject;
   cls: number;
   ch: number;
   ord: number;
@@ -65,11 +69,24 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
+export function subjectOf(c: Pick<PPChapterMeta, "id" | "subject">): PPSubject {
+  return c.subject ?? (c.id.startsWith("ch") ? "chemistry" : "biology");
+}
+
 export async function listPPChapters(): Promise<PPChapterMeta[]> {
-  const api = await getJson<{ chapters?: PPChapterMeta[] }>(`${API}?action=chapters`);
-  if (api?.chapters?.length) return api.chapters;
-  const local = await getJson<{ chapters?: PPChapterMeta[] }>(`${STATIC}/index.json`);
-  if (local?.chapters?.length) return local.chapters;
+  const [api, chem] = await Promise.all([
+    getJson<{ chapters?: PPChapterMeta[] }>(`${API}?action=chapters`),
+    // Chemistry is shipped as static JSON (index-chem.json + ch11-N / ch12-N).
+    getJson<{ chapters?: PPChapterMeta[] }>(`${STATIC}/index-chem.json`),
+  ]);
+  let base = api?.chapters ?? [];
+  if (!base.length) {
+    const local = await getJson<{ chapters?: PPChapterMeta[] }>(`${STATIC}/index.json`);
+    base = local?.chapters ?? [];
+  }
+  const seen = new Set(base.map((c) => c.id));
+  const all = [...base, ...(chem?.chapters ?? []).filter((c) => !seen.has(c.id))];
+  if (all.length) return all;
   throw new Error("Could not load chapters. Check your connection and try again.");
 }
 

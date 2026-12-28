@@ -30,6 +30,8 @@ import {
   figureUrl,
   getPPChapter,
   listPPChapters,
+  subjectOf,
+  type PPSubject,
   loadPPProgress,
   pageImageUrl,
   saveLocalProgress,
@@ -51,12 +53,12 @@ export const Route = createFileRoute("/ncert-pages")({
       {
         name: "description",
         content:
-          "Practice NEET Biology page by page: every NCERT page with its own questions, PYQs and the exact NCERT line each answer comes from.",
+          "Practice NEET Biology and Chemistry page by page: every NCERT page with its own questions, PYQs and the exact NCERT line each answer comes from.",
       },
       { property: "og:title", content: "NCERT Page Practice — Neet Buddy" },
       {
         property: "og:description",
-        content: "Page-wise NCERT Biology questions with PYQs and source-line highlights.",
+        content: "Page-wise NCERT Biology and Chemistry questions with PYQs and source-line highlights.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -117,10 +119,27 @@ function NcertPagesRoute() {
 
 function ChapterHub() {
   const [cls, setCls] = useState<11 | 12>(11);
+  const [subject, setSubjectState] = useState<PPSubject>("biology");
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("nb-ncert-pages-subject") === "chemistry") setSubjectState("chemistry");
+    } catch {
+      /* storage blocked */
+    }
+  }, []);
+  const setSubject = (sj: PPSubject) => {
+    setSubjectState(sj);
+    try {
+      sessionStorage.setItem("nb-ncert-pages-subject", sj);
+    } catch {
+      /* storage blocked */
+    }
+  };
   const { p } = useProgress();
   const q = useQuery({ queryKey: ["ncert-pages", "chapters"], queryFn: listPPChapters, staleTime: 1000 * 60 * 30 });
 
-  const chapters = q.data ?? [];
+  const allChapters = q.data ?? [];
+  const chapters = allChapters.filter((c) => subjectOf(c) === subject);
   const totals = useMemo(
     () => ({
       chapters: chapters.length,
@@ -140,6 +159,7 @@ function ChapterHub() {
   }, [p.attempts]);
 
   const shown = chapters.filter((c) => c.cls === cls);
+  const subjectName = subject === "chemistry" ? "Chemistry" : "Biology";
 
   return (
     <PageShell>
@@ -147,7 +167,7 @@ function ChapterHub() {
         eyebrow="Books"
         title="NCERT Page"
         highlight="Practice"
-        description="Every NCERT Biology page with its own questions. Answer, then see the exact NCERT line it came from."
+        description={`Every NCERT ${subjectName} page with its own questions. Answer, then see the exact NCERT line it came from.`}
         Icon={FileText}
         accent="blue"
         variant="banner"
@@ -162,6 +182,22 @@ function ChapterHub() {
           </>
         )}
       </HubHero>
+
+      <div className="mb-3 mr-3 inline-flex rounded-full border bg-card p-1 shadow-soft">
+        {(["biology", "chemistry"] as const).map((sj) => (
+          <button
+            key={sj}
+            type="button"
+            onClick={() => setSubject(sj)}
+            className={cn(
+              "rounded-full px-5 py-2 text-sm font-semibold transition",
+              subject === sj ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {sj === "chemistry" ? "Chemistry" : "Biology"}
+          </button>
+        ))}
+      </div>
 
       <div className="mb-4 inline-flex rounded-full border bg-card p-1 shadow-soft">
         {([11, 12] as const).map((c) => (
