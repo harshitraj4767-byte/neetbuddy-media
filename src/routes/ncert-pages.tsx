@@ -318,13 +318,20 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
   const headerRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLElement>(null);
   const [headerH, setHeaderH] = useState(150);
+  // The footer is fixed too; its real height keeps the split panes above it.
+  const footerRef = useRef<HTMLElement>(null);
+  const [footerH, setFooterH] = useState(64);
   useEffect(() => {
     const el = headerRef.current;
-    if (!el) return;
-    const sync = () => setHeaderH(el.offsetHeight);
+    const ft = footerRef.current;
+    const sync = () => {
+      if (el) setHeaderH(el.offsetHeight);
+      if (ft) setFooterH(ft.offsetHeight);
+    };
     sync();
     const ro = new ResizeObserver(sync);
-    ro.observe(el);
+    if (el) ro.observe(el);
+    if (ft) ro.observe(ft);
     return () => ro.disconnect();
   }, [chapter]);
 
@@ -498,8 +505,8 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
 
       {chapter && page && (
         <main
-          style={{ ["--pp-h" as string]: `${headerH + 64}px` }}
-          className="mx-auto grid w-full max-w-[1500px] flex-1 gap-5 px-3 pb-28 pt-4 sm:px-5 lg:h-[calc(100dvh-var(--pp-h))] lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:pb-3"
+          style={{ ["--pp-h" as string]: `${headerH + footerH}px` }}
+          className="mx-auto grid w-full max-w-[1500px] flex-1 gap-5 px-3 pb-28 pt-4 sm:px-5 lg:h-[calc(100dvh-var(--pp-h))] lg:max-h-[calc(100dvh-var(--pp-h))] lg:flex-none lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:pb-3"
         >
           {/* NCERT page */}
           <section className={cn("min-w-0 lg:block lg:h-full lg:min-h-0 lg:overflow-hidden", mobileTab === "page" ? "block" : "hidden")}>
@@ -519,7 +526,7 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
           {/* questions */}
           <section
             ref={listRef}
-            className={cn("min-w-0 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1", mobileTab === "qs" ? "block" : "hidden")}
+            className={cn("min-w-0 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-8 lg:pr-1", mobileTab === "qs" ? "block" : "hidden")}
           >
             <div className="mb-3">
               <div className="text-xs font-semibold uppercase tracking-wider text-primary">NCERT page {page.pg}</div>
@@ -599,7 +606,7 @@ function ChapterPlayer({ chapterId }: { chapterId: string }) {
 
       {/* footer nav */}
       {chapter && (
-        <footer className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <footer ref={footerRef} className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
           <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-3 py-2.5 sm:px-5">
             <button
               type="button"
