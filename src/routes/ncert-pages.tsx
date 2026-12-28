@@ -65,7 +65,7 @@ export const Route = createFileRoute("/ncert-pages")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>) => ({
-    ch: typeof s.ch === "string" && /^c1[12]-\d{1,2}$/.test(s.ch) ? s.ch : undefined,
+    ch: typeof s.ch === "string" && /^ch?1[12]-\d{1,2}$/.test(s.ch) ? s.ch : undefined,
     pg: s.pg != null && Number.isFinite(Number(s.pg)) ? Number(s.pg) : undefined,
   }),
   component: NcertPagesRoute,
